@@ -1,0 +1,16 @@
+.pixi/
+.pixi-rattler-cache/
+.claude/
+.idea/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+data/*.sqlite3
+data/*.sqlite3-*
+logs/
+dist/
+build/
+node_modules/
+old/
+exports_进销存管理_20260512_214038/

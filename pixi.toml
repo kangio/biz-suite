@@ -1,0 +1,38 @@
+[workspace]
+name = "jinxiaocun"
+version = "0.1.0"
+description = "Web rebuild environment for the Excel-based inventory and receivables system."
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64"]
+
+[dependencies]
+python = ">=3.13,<3.14"
+nodejs = ">=22,<23"
+uv = ">=0.11,<0.12"
+
+[pypi-dependencies]
+django = ">=5.2,<6"
+djangorestframework = ">=3.16,<4"
+django-cors-headers = ">=4.7,<5"
+pandas = ">=2.2,<3"
+openpyxl = ">=3.1,<4"
+python-dotenv = ">=1.1,<2"
+whitenoise = ">=6.9,<7"
+waitress = ">=3.0,<4"
+
+[feature.dev.pypi-dependencies]
+pytest = ">=8.3,<9"
+pytest-django = ">=4.11,<5"
+ruff = ">=0.12,<0.13"
+mypy = ">=1.16,<2"
+django-stubs = ">=5.2,<6"
+
+[environments]
+default = ["dev"]
+
+[tasks]
+python-version = "python --version"
+node-version = "node --version"
+uv-version = "uv --version"
+django-version = "python -m django --version"
+check-env = { depends-on = ["python-version", "node-version", "uv-version", "django-version"] }
