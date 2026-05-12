@@ -36,3 +36,11 @@ node-version = "node --version"
 uv-version = "uv --version"
 django-version = "python -m django --version"
 check-env = { depends-on = ["python-version", "node-version", "uv-version", "django-version"] }
+backend-check = "python backend/manage.py check"
+backend-migrate = "python backend/manage.py migrate"
+backend-dev = "python backend/manage.py runserver 127.0.0.1:8000"
+backend-test = "pytest"
+frontend-install = { cmd = "npm install", cwd = "frontend" }
+frontend-dev = { cmd = "npm run dev", cwd = "frontend" }
+frontend-build = { cmd = "npm run build", cwd = "frontend" }
+lint = "ruff check backend"

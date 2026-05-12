@@ -6,11 +6,16 @@ __pycache__/
 *.py[cod]
 .env
 .env.*
+!.env.example
 data/*.sqlite3
 data/*.sqlite3-*
-logs/
+staticfiles/*
+!staticfiles/.gitkeep
+logs/*
+!logs/.gitkeep
 dist/
 build/
 node_modules/
+*.tsbuildinfo
 old/
 exports_进销存管理_20260512_214038/
