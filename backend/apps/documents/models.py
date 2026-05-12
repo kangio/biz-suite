@@ -9,7 +9,6 @@ class BusinessDocument(models.Model):
         RAW_SALE_OUT = "raw_sale_out", "原料出库"
 
     class Status(models.TextChoices):
-        DRAFT = "draft", "草稿"
         CONFIRMED = "confirmed", "已确认"
         VOID = "void", "已作废"
 
@@ -32,7 +31,7 @@ class BusinessDocument(models.Model):
         "状态",
         max_length=16,
         choices=Status.choices,
-        default=Status.DRAFT,
+        default=Status.CONFIRMED,
     )
     remark = models.TextField("备注", blank=True)
     source_file = models.CharField("来源文件", max_length=255, blank=True)
@@ -48,3 +47,38 @@ class BusinessDocument(models.Model):
 
     def __str__(self):
         return self.document_no
+
+
+class BusinessDocumentLine(models.Model):
+    document = models.ForeignKey(
+        BusinessDocument,
+        related_name="lines",
+        on_delete=models.CASCADE,
+    )
+    line_no = models.PositiveIntegerField("行号")
+    warehouse = models.CharField("仓库", max_length=128, blank=True)
+    business_type = models.CharField("业务类型", max_length=128, blank=True)
+    item_code = models.CharField("编码", max_length=64, blank=True)
+    item_name = models.CharField("名称", max_length=255, blank=True)
+    spec = models.CharField("规格型号", max_length=255, blank=True)
+    unit = models.CharField("单位", max_length=32, blank=True)
+    unit_price = models.DecimalField("单价", max_digits=14, decimal_places=4, default=0)
+    quantity = models.DecimalField("数量", max_digits=14, decimal_places=4, default=0)
+    discount_rate = models.DecimalField(
+        "折扣",
+        max_digits=8,
+        decimal_places=4,
+        default=1,
+    )
+    amount = models.DecimalField("金额", max_digits=14, decimal_places=2, default=0)
+    remark = models.CharField("备注", max_length=255, blank=True)
+    source_row = models.PositiveIntegerField("来源行号", null=True, blank=True)
+
+    class Meta:
+        ordering = ["line_no", "id"]
+        unique_together = [("document", "line_no")]
+        verbose_name = "单据明细"
+        verbose_name_plural = "单据明细"
+
+    def __str__(self):
+        return f"{self.document.document_no}-{self.line_no}"

@@ -28,7 +28,6 @@
       <el-table-column prop="partner_name" label="往来单位" min-width="180" />
       <el-table-column prop="document_type_label" label="类型" width="160" />
       <el-table-column prop="total_amount" label="金额" width="140" align="right" />
-      <el-table-column prop="status_label" label="状态" width="120" />
     </el-table>
   </section>
 </template>
@@ -47,7 +46,7 @@ const metrics = [
   { label: "本月销售", value: "0.00", note: "导入后计算" },
   { label: "本月收款", value: "0.00", note: "等待收款记录" },
   { label: "应收余额", value: "0.00", note: "按客户汇总" },
-  { label: "待处理单据", value: "0", note: "草稿和导入异常" }
+  { label: "今日单据", value: "0", note: "开发假数据" }
 ];
 
 async function loadDocuments() {

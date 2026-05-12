@@ -1,11 +1,17 @@
 
 from django.contrib import admin
 
-from .models import BusinessDocument
+from .models import BusinessDocument, BusinessDocumentLine
+
+
+class BusinessDocumentLineInline(admin.TabularInline):
+    model = BusinessDocumentLine
+    extra = 0
 
 
 @admin.register(BusinessDocument)
 class BusinessDocumentAdmin(admin.ModelAdmin):
+    inlines = [BusinessDocumentLineInline]
     list_display = [
         "document_no",
         "document_type",

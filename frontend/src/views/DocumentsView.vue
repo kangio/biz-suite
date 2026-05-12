@@ -20,7 +20,6 @@
       <el-table-column prop="partner_name" label="往来单位" min-width="180" />
       <el-table-column prop="document_type_label" label="类型" width="160" />
       <el-table-column prop="total_amount" label="金额" width="140" align="right" />
-      <el-table-column prop="status_label" label="状态" width="120" />
     </el-table>
   </section>
 </template>

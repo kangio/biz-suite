@@ -2,7 +2,7 @@
   <section class="page-header">
     <div>
       <h1>新建单据</h1>
-      <p>保存后会写入 SQLite，目前先创建草稿单据。</p>
+      <p>保存后直接写入 SQLite。</p>
     </div>
     <el-button @click="router.push('/documents')">返回</el-button>
   </section>
@@ -37,7 +37,7 @@
         <el-input v-model="form.remark" type="textarea" />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary" @click="saveDocument">保存草稿</el-button>
+        <el-button type="primary" @click="saveDocument">保存</el-button>
         <el-button @click="router.push('/documents')">取消</el-button>
       </el-form-item>
     </el-form>
@@ -61,7 +61,7 @@ const form = reactive({
   document_date: today,
   partner_name: "",
   total_amount: 0,
-  status: "draft",
+  status: "confirmed",
   remark: ""
 });
 
