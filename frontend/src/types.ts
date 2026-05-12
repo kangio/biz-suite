@@ -4,7 +4,14 @@ export interface BusinessDocument {
   document_type: string;
   document_type_label: string;
   document_date: string;
+  customer?: number | null;
+  supplier?: number | null;
+  partner_code: string;
   partner_name: string;
+  contact_name: string;
+  phone: string;
+  address: string;
+  shipping_method: string;
   total_amount: string;
   status: string;
   status_label: string;
@@ -17,6 +24,7 @@ export interface BusinessDocumentLine {
   line_no: number;
   warehouse: string;
   business_type: string;
+  item?: number | null;
   item_code: string;
   item_name: string;
   spec: string;
@@ -34,10 +42,32 @@ export interface PaymentRecord {
   payment_type: string;
   payment_type_label: string;
   payment_date: string;
+  customer?: number | null;
+  supplier?: number | null;
   partner_code: string;
   partner_name: string;
   amount: string;
   account: string;
   payment_method: string;
   remark: string;
+}
+
+export interface PartnerOption {
+  id: number;
+  code: string;
+  name: string;
+  contact_name: string;
+  phone: string;
+  address: string;
+}
+
+export interface ItemOption {
+  id: number;
+  code: string;
+  name: string;
+  spec: string;
+  unit: string;
+  item_type: string;
+  sale_price: string;
+  purchase_price: string;
 }

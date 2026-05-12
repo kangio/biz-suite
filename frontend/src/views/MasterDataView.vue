@@ -3,7 +3,10 @@
     <div>
       <h1>{{ title }}</h1>
     </div>
-    <el-button type="primary" @click="addRecord">保存</el-button>
+    <div class="topbar-actions">
+      <el-button @click="loadRecords">刷新</el-button>
+      <el-button type="primary" @click="saveRecord">保存</el-button>
+    </div>
   </section>
 
   <section class="work-panel">
@@ -47,8 +50,10 @@
       <el-table-column prop="name" label="名称" min-width="180" />
       <el-table-column v-if="isPartner" prop="contact_name" label="联系人" width="120" />
       <el-table-column v-if="isPartner" prop="phone" label="电话" width="150" />
+      <el-table-column v-if="isPartner" prop="address" label="地址" min-width="180" />
       <el-table-column v-if="!isPartner" prop="spec" label="规格型号" min-width="180" />
       <el-table-column v-if="!isPartner" prop="unit" label="单位" width="90" />
+      <el-table-column v-if="!isPartner" prop="current_qty" label="实时库存" width="120" align="right" />
       <el-table-column prop="remark" label="备注" min-width="160" />
     </el-table>
   </section>
@@ -56,7 +61,9 @@
 
 <script setup lang="ts">
 import { ElMessage } from "element-plus";
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+
+import { apiClient } from "../api/client";
 
 const props = defineProps<{
   title: string;
@@ -64,6 +71,7 @@ const props = defineProps<{
 }>();
 
 interface MasterRecord {
+  id?: number;
   code: string;
   name: string;
   contact_name: string;
@@ -72,12 +80,24 @@ interface MasterRecord {
   spec: string;
   unit: string;
   category: string;
+  item_type?: string;
+  current_qty?: string;
   remark: string;
 }
 
 const isPartner = computed(() =>
   ["customer", "supplier"].includes(props.entityType)
 );
+
+const endpoint = computed(() => {
+  if (props.entityType === "customer") {
+    return "/customers/";
+  }
+  if (props.entityType === "supplier") {
+    return "/suppliers/";
+  }
+  return "/items/";
+});
 
 const form = reactive<MasterRecord>({
   code: "",
@@ -107,21 +127,59 @@ function resetForm() {
   });
 }
 
-function addRecord() {
+async function fetchAllRecords(url: string): Promise<MasterRecord[]> {
+  const response = await apiClient.get<MasterRecord[] | {
+    next: string | null;
+    results: MasterRecord[];
+  }>(url);
+
+  if (Array.isArray(response.data)) {
+    return response.data;
+  }
+
+  const rows = [...response.data.results];
+  if (response.data.next) {
+    const nextUrl = new URL(response.data.next);
+    const nextPath = nextUrl.pathname.replace(/^\/api/, "");
+    rows.push(...await fetchAllRecords(`${nextPath}${nextUrl.search}`));
+  }
+  return rows;
+}
+
+async function loadRecords() {
+  try {
+    const rows = await fetchAllRecords(endpoint.value);
+    records.value = isPartner.value
+      ? rows
+      : rows.filter((row) => row.item_type === props.entityType);
+  } catch {
+    ElMessage.error("读取基础信息失败");
+  }
+}
+
+async function saveRecord() {
   if (!form.code || !form.name) {
     ElMessage.error("编码和名称必填");
     return;
   }
-  records.value.unshift({ ...form });
+
+  const payload = isPartner.value
+    ? { ...form }
+    : { ...form, item_type: props.entityType };
+
+  await apiClient.post(endpoint.value, payload);
   resetForm();
+  await loadRecords();
   ElMessage.success("已保存");
 }
 
 watch(
   () => props.entityType,
-  () => {
-    records.value = [];
+  async () => {
     resetForm();
+    await loadRecords();
   }
 );
+
+onMounted(loadRecords);
 </script>

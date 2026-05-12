@@ -1,5 +1,8 @@
 from django.db import models
 
+from apps.partners.models import Customer, Supplier
+from apps.products.models import Item
+
 
 class BusinessDocument(models.Model):
     class DocumentType(models.TextChoices):
@@ -20,7 +23,26 @@ class BusinessDocument(models.Model):
         default=DocumentType.FINISHED_SALE_OUT,
     )
     document_date = models.DateField("单据日期")
+    customer = models.ForeignKey(
+        Customer,
+        verbose_name="客户",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+    )
+    supplier = models.ForeignKey(
+        Supplier,
+        verbose_name="供应商",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+    )
+    partner_code = models.CharField("往来单位编码", max_length=64, blank=True)
     partner_name = models.CharField("往来单位", max_length=255, blank=True)
+    contact_name = models.CharField("联系人", max_length=128, blank=True)
+    phone = models.CharField("联系电话", max_length=128, blank=True)
+    address = models.CharField("地址", max_length=255, blank=True)
+    shipping_method = models.CharField("运输方式", max_length=128, blank=True)
     total_amount = models.DecimalField(
         "合计金额",
         max_digits=14,
@@ -58,6 +80,13 @@ class BusinessDocumentLine(models.Model):
     line_no = models.PositiveIntegerField("行号")
     warehouse = models.CharField("仓库", max_length=128, blank=True)
     business_type = models.CharField("业务类型", max_length=128, blank=True)
+    item = models.ForeignKey(
+        Item,
+        verbose_name="货品",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+    )
     item_code = models.CharField("编码", max_length=64, blank=True)
     item_name = models.CharField("名称", max_length=255, blank=True)
     spec = models.CharField("规格型号", max_length=255, blank=True)

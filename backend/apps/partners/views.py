@@ -1,2 +1,18 @@
 
-# Create your views here.
+from rest_framework.permissions import AllowAny
+from rest_framework.viewsets import ModelViewSet
+
+from .models import Customer, Supplier
+from .serializers import CustomerSerializer, SupplierSerializer
+
+
+class CustomerViewSet(ModelViewSet):
+    queryset = Customer.objects.all()
+    serializer_class = CustomerSerializer
+    permission_classes = [AllowAny]
+
+
+class SupplierViewSet(ModelViewSet):
+    queryset = Supplier.objects.all()
+    serializer_class = SupplierSerializer
+    permission_classes = [AllowAny]

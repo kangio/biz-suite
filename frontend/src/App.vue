@@ -77,10 +77,5 @@ const defaultOpeneds = [
   "/reports"
 ];
 
-const activeMenu = computed(() => {
-  if (route.path.startsWith("/documents")) {
-    return "/documents";
-  }
-  return route.path;
-});
+const activeMenu = computed(() => route.path);
 </script>

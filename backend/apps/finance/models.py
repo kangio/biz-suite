@@ -1,5 +1,6 @@
-
 from django.db import models
+
+from apps.partners.models import Customer, Supplier
 
 
 class PaymentRecord(models.Model):
@@ -10,6 +11,20 @@ class PaymentRecord(models.Model):
     payment_no = models.CharField("收付单号", max_length=64, unique=True)
     payment_type = models.CharField("类型", max_length=16, choices=PaymentType.choices)
     payment_date = models.DateField("日期")
+    customer = models.ForeignKey(
+        Customer,
+        verbose_name="客户",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+    )
+    supplier = models.ForeignKey(
+        Supplier,
+        verbose_name="供应商",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+    )
     partner_code = models.CharField("编号", max_length=64, blank=True)
     partner_name = models.CharField("往来单位", max_length=255)
     amount = models.DecimalField("金额", max_digits=14, decimal_places=2)

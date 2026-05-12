@@ -17,6 +17,8 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
             "payment_type",
             "payment_type_label",
             "payment_date",
+            "customer",
+            "supplier",
             "partner_code",
             "partner_name",
             "amount",
@@ -27,3 +29,33 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        payment_type = attrs.get("payment_type")
+        if self.instance and payment_type is None:
+            payment_type = self.instance.payment_type
+
+        customer = attrs.get("customer")
+        supplier = attrs.get("supplier")
+        if self.instance:
+            customer = customer if "customer" in attrs else self.instance.customer
+            supplier = supplier if "supplier" in attrs else self.instance.supplier
+
+        if payment_type == PaymentRecord.PaymentType.RECEIVE:
+            if not customer:
+                raise serializers.ValidationError(
+                    {"customer": "收款必须选择基础信息里的客户"}
+                )
+            if supplier:
+                raise serializers.ValidationError({"supplier": "收款不能选择供应商"})
+            attrs.update({"partner_code": customer.code, "partner_name": customer.name})
+        elif payment_type == PaymentRecord.PaymentType.PAY:
+            if not supplier:
+                raise serializers.ValidationError(
+                    {"supplier": "付款必须选择基础信息里的供应商"}
+                )
+            if customer:
+                raise serializers.ValidationError({"customer": "付款不能选择客户"})
+            attrs.update({"partner_code": supplier.code, "partner_name": supplier.name})
+
+        return attrs
