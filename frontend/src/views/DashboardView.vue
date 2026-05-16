@@ -10,13 +10,14 @@
     </el-button>
   </section>
 
-  <section class="metrics-grid">
+  <!-- 核心指标区域 -->
+  <section class="core-metrics">
     <article
-      v-for="metric in metrics"
+      v-for="metric in coreMetrics"
       :key="metric.label"
       class="metric-card metric-card-rich"
     >
-      <span class="metric-icon">
+      <span class="metric-icon" :style="{ background: metric.color }">
         <el-icon><component :is="metric.icon" /></el-icon>
       </span>
       <div>
@@ -27,12 +28,14 @@
     </article>
   </section>
 
-  <section class="dashboard-grid">
-    <article class="work-panel">
+  <!-- 图表卡片区域 -->
+  <section class="charts-row">
+    <!-- 客户销售额占比 -->
+    <article class="work-panel chart-card">
       <div class="panel-title">
         <h2>客户销售额占比</h2>
       </div>
-      <div class="chart-panel">
+      <div class="chart-container">
         <div class="pie-chart" :style="customerSalesChart.style">
           <span>{{ customerSalesChart.totalLabel }}</span>
         </div>
@@ -50,28 +53,12 @@
       </div>
     </article>
 
-    <article class="work-panel">
-      <div class="panel-title">
-        <h2>新增客户趋势</h2>
-      </div>
-      <div class="bar-list">
-        <div v-for="item in newCustomerBars" :key="item.label" class="bar-row">
-          <span>{{ item.label }}</span>
-          <div class="bar-track">
-            <div class="bar-fill" :style="{ width: item.width }" />
-          </div>
-          <strong>{{ item.value }}</strong>
-        </div>
-      </div>
-    </article>
-  </section>
-
-  <section class="dashboard-grid">
-    <article class="work-panel">
+    <!-- 收款覆盖 -->
+    <article class="work-panel chart-card">
       <div class="panel-title">
         <h2>收款覆盖</h2>
       </div>
-      <div class="chart-panel">
+      <div class="chart-container">
         <div class="pie-chart" :style="receivableChart.style">
           <span>{{ receivableCoverage }}%</span>
         </div>
@@ -89,25 +76,46 @@
       </div>
     </article>
 
-    <article class="work-panel">
+    <!-- 新增客户趋势 -->
+    <article class="work-panel chart-card">
       <div class="panel-title">
-        <h2>单据结构</h2>
+        <h2>新增客户趋势</h2>
       </div>
-      <div class="legend-list">
+      <div class="bar-list">
+        <div v-for="item in newCustomerBars" :key="item.label" class="bar-row">
+          <span>{{ item.label }}</span>
+          <div class="bar-track">
+            <div class="bar-fill" :style="{ width: item.width, background: item.color }" />
+          </div>
+          <strong>{{ item.value }}</strong>
+        </div>
+      </div>
+    </article>
+
+    <!-- 单据结构 -->
+    <article class="work-panel chart-card">
+      <div class="panel-title">
+        <h2>业务单据构成</h2>
+      </div>
+      <div class="document-type-list">
         <div
           v-for="item in documentTypeRows"
           :key="item.label"
-          class="legend-row"
+          class="document-type-item"
         >
-          <span class="legend-dot" :style="{ background: item.color }" />
-          <span>{{ item.label }}</span>
-          <strong>{{ item.value }}</strong>
+          <span class="document-type-dot" :style="{ background: item.color }" />
+          <div class="document-type-info">
+            <span class="document-type-label">{{ item.label }}</span>
+            <strong class="document-type-count">{{ item.value }}</strong>
+          </div>
         </div>
       </div>
     </article>
   </section>
 
-  <section class="dashboard-grid">
+  <!-- 数据质量和最近单据 -->
+  <section class="dashboard-bottom">
+    <!-- 数据质量 -->
     <article class="work-panel">
       <div class="panel-title">
         <h2>数据质量提示</h2>
@@ -120,15 +128,16 @@
       </ul>
     </article>
 
+    <!-- 最近单据 -->
     <article class="work-panel">
       <div class="panel-title">
-        <h2>最近单据</h2>
+        <h2>最近业务单据</h2>
       </div>
-      <el-table :data="recentDocuments" border empty-text="暂无单据">
-        <el-table-column prop="document_date" label="日期" width="112" />
-        <el-table-column prop="document_no" label="单号" width="160" />
-        <el-table-column prop="partner_name" label="往来单位" min-width="160" />
-        <el-table-column prop="document_type_label" label="类型" width="140" />
+      <el-table :data="recentDocuments" border empty-text="暂无单据" class="compact-table">
+        <el-table-column prop="document_date" label="日期" width="100" />
+        <el-table-column prop="document_no" label="单号" width="140" />
+        <el-table-column prop="partner_name" label="往来单位" min-width="140" />
+        <el-table-column prop="document_type_label" label="类型" width="120" />
         <el-table-column prop="total_amount" label="金额" width="120" align="right" />
       </el-table>
     </article>
@@ -138,10 +147,11 @@
 <script setup lang="ts">
 import {
   Coin,
-  DataAnalysis,
   OfficeBuilding,
   Refresh,
-  Tickets
+  Tickets,
+  Service,
+  TrendCharts
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { computed, onMounted, ref } from "vue";
@@ -265,30 +275,42 @@ const receivableCoverage = computed(() => {
   return Math.min(100, Math.round((receivedAmount.value / due) * 100));
 });
 
-const metrics = computed(() => [
+// 核心指标配置
+const coreMetrics = computed(() => [
   {
     label: "客户数量",
     value: customers.value.length.toString(),
     note: "客户基础资料总数",
-    icon: OfficeBuilding
+    icon: OfficeBuilding,
+    color: "#1f4e79"
   },
   {
     label: "销售额",
     value: money(salesAmount.value),
     note: "已确认成品销售",
-    icon: DataAnalysis
+    icon: TrendCharts,
+    color: "#0f766e"
   },
   {
     label: "收款额",
     value: money(receivedAmount.value),
     note: "已录入收款记录",
-    icon: Coin
+    icon: Coin,
+    color: "#10b981"
   },
   {
     label: "业务单据",
     value: allDocuments.value.length.toString(),
     note: "当前业务单据总数",
-    icon: Tickets
+    icon: Tickets,
+    color: "#3b82f6"
+  },
+  {
+    label: "待收余额",
+    value: money(Math.max(receivableAmount.value, 0)),
+    note: "应收未收金额",
+    icon: Service,
+    color: "#f59e0b"
   }
 ]);
 
@@ -330,7 +352,8 @@ const newCustomerBars = computed(() => {
   return latestRows.map(([label, value]) => ({
     label,
     value,
-    width: maxValue > 0 ? `${Math.max(6, (value / maxValue) * 100)}%` : "0%"
+    width: maxValue > 0 ? `${Math.max(6, (value / maxValue) * 100)}%` : "0%",
+    color: "#3b82f6"
   }));
 });
 
@@ -417,3 +440,109 @@ async function loadDashboard() {
 
 onMounted(loadDashboard);
 </script>
+
+<style scoped>
+/* 核心指标 */
+.core-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* 图表区域 */
+.charts-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.chart-card {
+  min-width: 0;
+}
+
+/* 底部区域 */
+.dashboard-bottom {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+/* 图表容器 */
+.chart-container {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+/* 文档类型列表 */
+.document-type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.document-type-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.document-type-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.document-type-info {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.document-type-label {
+  color: #6b7280;
+}
+
+.document-type-count {
+  font-weight: 600;
+}
+
+/* 表格优化 */
+.compact-table :deep(.el-table__row) {
+  height: 40px;
+}
+
+.compact-table :deep(.el-table__cell) {
+  padding: 8px;
+}
+
+/* 指标图标白色 */
+.metric-icon .el-icon {
+  color: #ffffff;
+}
+
+/* 指标样式优化 */
+.core-metrics .metric-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.core-metrics .metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+</style>
+
+<style scoped>
+@media (max-width: 640px) {
+  .chart-container {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

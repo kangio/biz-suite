@@ -15,6 +15,7 @@ body {
 
 .app-shell {
   min-height: 100vh;
+  min-width: 0;
 }
 
 .sidebar {
@@ -49,7 +50,10 @@ body {
 }
 
 .global-search {
+  flex: 1 1 420px;
+  width: 100%;
   max-width: 420px;
+  min-width: 0;
 }
 
 .topbar-actions {
@@ -66,6 +70,10 @@ body {
   background: #ffffff;
   border-top: 1px solid #d9e2ec;
   font-size: 12px;
+}
+
+.el-main {
+  min-width: 0;
 }
 
 .page-header {
@@ -86,9 +94,9 @@ body {
   color: #6b7280;
 }
 
-.metrics-grid {
+.core-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -309,9 +317,38 @@ body {
   font-weight: 600;
 }
 
+.sidebar-overlay {
+  display: none;
+}
+
+.mobile-menu-button {
+  display: none;
+}
+
 @media (max-width: 960px) {
+  .mobile-menu-button {
+    display: block;
+  }
+
+  .sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    display: block;
+    background: rgba(15, 23, 42, 0.38);
+  }
+
   .sidebar {
-    display: none;
+    position: fixed;
+    left: -232px;
+    top: 0;
+    height: 100vh;
+    z-index: 1000;
+    transition: left 0.3s ease;
+  }
+
+  .sidebar.sidebar-open {
+    left: 0;
   }
 
   .topbar {
@@ -319,6 +356,10 @@ body {
     flex-direction: column;
     align-items: stretch;
     padding: 12px;
+  }
+
+  .global-search {
+    max-width: none;
   }
 
   .app-footer {
@@ -329,7 +370,7 @@ body {
     padding: 8px 12px;
   }
 
-  .metrics-grid {
+  .core-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -345,6 +386,26 @@ body {
   .report-filter {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  /* 表格横向滚动 */
+  .el-table {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .el-table__body-wrapper {
+    overflow-x: auto;
+  }
+
+  /* 增大触摸区域 */
+  .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .el-input__wrapper {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -354,12 +415,41 @@ body {
     align-items: stretch;
   }
 
-  .metrics-grid {
+  .core-metrics {
     grid-template-columns: 1fr;
   }
 
   .form-grid,
   .report-filter {
     grid-template-columns: 1fr;
+  }
+
+  /* 搜索框在小屏幕上调整 */
+  .global-search {
+    max-width: 100% !important;
+  }
+
+  /* 表格列宽调整 */
+  .el-table-column {
+    min-width: 120px;
+  }
+
+  /* 减小间距 */
+  .page-header {
+    margin-bottom: 12px;
+    gap: 12px;
+  }
+
+  .work-panel {
+    padding: 12px;
+  }
+
+  .panel-title {
+    margin-bottom: 8px;
+  }
+
+  /* 按钮样式调整 */
+  .topbar-actions {
+    gap: 6px;
   }
 }

@@ -1,6 +1,15 @@
 <template>
   <el-container class="app-shell">
-    <el-aside class="sidebar" width="232px">
+    <div
+      v-if="isMobile && isSidebarOpen"
+      class="sidebar-overlay"
+      @click="isSidebarOpen = false"
+    />
+    <el-aside
+      class="sidebar"
+      width="232px"
+      :class="{ 'sidebar-open': isSidebarOpen && isMobile }"
+    >
       <div class="brand">
         <strong>{{ appConfig.app_name }}</strong>
         <span>{{ appConfig.app_title }}</span>
@@ -9,6 +18,7 @@
         :default-active="activeMenu"
         :default-openeds="defaultOpeneds"
         router
+        @select="closeSidebarOnMobile"
       >
         <el-menu-item index="/">工作台</el-menu-item>
 
@@ -51,6 +61,11 @@
 
     <el-container>
       <el-header class="topbar">
+        <div class="mobile-menu-button">
+          <el-button circle @click="toggleSidebar">
+            <el-icon><Menu /></el-icon>
+          </el-button>
+        </div>
         <el-input class="global-search" placeholder="搜索客户、单号、商品编码" />
         <div class="topbar-actions">
           <el-button>导入</el-button>
@@ -70,11 +85,32 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
+import { Menu } from "@element-plus/icons-vue";
 
 import { apiClient } from "./api/client";
 import type { AppConfig } from "./types";
+
+const isSidebarOpen = ref(false);
+const isMobile = ref(false);
+
+function syncViewportState() {
+  isMobile.value = window.innerWidth <= 960;
+  if (!isMobile.value) {
+    isSidebarOpen.value = false;
+  }
+}
+
+function toggleSidebar() {
+  isSidebarOpen.value = !isSidebarOpen.value;
+}
+
+function closeSidebarOnMobile() {
+  if (window.innerWidth <= 960) {
+    isSidebarOpen.value = false;
+  }
+}
 
 const route = useRoute();
 const defaultOpeneds = [
@@ -95,6 +131,9 @@ const appConfig = reactive<AppConfig>({
 });
 
 onMounted(async () => {
+  syncViewportState();
+  window.addEventListener("resize", syncViewportState);
+
   try {
     const response = await apiClient.get<AppConfig>("/system/app-config/");
     Object.assign(appConfig, response.data);
@@ -102,5 +141,9 @@ onMounted(async () => {
     // Keep local defaults so the shell remains usable if config loading fails.
   }
   document.title = `${appConfig.app_name} - ${appConfig.app_title}`;
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", syncViewportState);
 });
 </script>
