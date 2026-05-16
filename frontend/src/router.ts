@@ -51,6 +51,18 @@ export const router = createRouter({
       props: { title: "成品管理", entityType: "finished_good" }
     },
     {
+      path: "/master-data/warehouses",
+      name: "master-data-warehouses",
+      component: MasterDataView,
+      props: { title: "仓库管理", entityType: "warehouse" }
+    },
+    {
+      path: "/master-data/employees",
+      name: "master-data-employees",
+      component: MasterDataView,
+      props: { title: "员工管理", entityType: "employee" }
+    },
+    {
       path: "/purchase/raw-in",
       name: "purchase-raw-in",
       component: DocumentEntryView,

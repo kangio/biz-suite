@@ -34,7 +34,7 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="往来编号">
+        <el-form-item label="往来编码">
           <el-input v-model="form.partner_code" disabled />
         </el-form-item>
         <el-form-item label="联系人">
@@ -56,9 +56,16 @@
         <el-button @click="addLine">新增行</el-button>
       </div>
       <el-table :data="form.lines" border>
-        <el-table-column label="仓库" width="130">
+        <el-table-column label="仓库" width="160">
           <template #default="{ row }">
-            <el-input v-model="row.warehouse" />
+            <el-select v-model="row.warehouse" filterable placeholder="请选择">
+              <el-option
+                v-for="warehouse in warehouses"
+                :key="warehouse.id"
+                :label="`${warehouse.code} ${warehouse.name}`"
+                :value="warehouse.code"
+              />
+            </el-select>
           </template>
         </el-table-column>
         <el-table-column label="业务类型" width="130">
@@ -94,7 +101,7 @@
         </el-table-column>
         <el-table-column label="数量" width="130">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :precision="2" :min="0" />
+            <el-input-number v-model="row.quantity" :precision="0" :min="0" />
           </template>
         </el-table-column>
         <el-table-column label="折扣" width="110">
@@ -124,7 +131,12 @@ import { ElMessage } from "element-plus";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 
 import { apiClient } from "../api/client";
-import type { BusinessDocumentLine, ItemOption, PartnerOption } from "../types";
+import type {
+  BusinessDocumentLine,
+  ItemOption,
+  PartnerOption,
+  WarehouseOption
+} from "../types";
 
 const props = defineProps<{
   title: string;
@@ -147,6 +159,7 @@ const itemType = computed(() =>
 
 const partners = ref<PartnerOption[]>([]);
 const items = ref<ItemOption[]>([]);
+const warehouses = ref<WarehouseOption[]>([]);
 
 function newLine(lineNo: number): BusinessDocumentLine {
   return {
@@ -191,7 +204,7 @@ async function fetchAll<T>(url: string): Promise<T[]> {
   if (response.data.next) {
     const nextUrl = new URL(response.data.next);
     const nextPath = nextUrl.pathname.replace(/^\/api/, "");
-    rows.push(...await fetchAll<T>(`${nextPath}${nextUrl.search}`));
+    rows.push(...(await fetchAll<T>(`${nextPath}${nextUrl.search}`)));
   }
   return rows;
 }
@@ -202,6 +215,7 @@ async function loadOptions() {
   );
   const allItems = await fetchAll<ItemOption>("/items/");
   items.value = allItems.filter((item) => item.item_type === itemType.value);
+  warehouses.value = await fetchAll<WarehouseOption>("/warehouses/");
 }
 
 function onPartnerChange(value: number) {
@@ -264,6 +278,13 @@ async function saveDocument() {
   if (invalidLine) {
     ElMessage.error("明细行必须选择货品");
     return;
+  }
+  if (props.documentType === "finished_sale_out") {
+    const missingWarehouse = form.lines.some((line) => !line.warehouse);
+    if (missingWarehouse) {
+      ElMessage.error("成品销售明细必须选择仓库");
+      return;
+    }
   }
 
   const lines = form.lines.map((line) => ({

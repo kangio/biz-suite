@@ -6,66 +6,66 @@ from apps.products.models import Item
 
 class BusinessDocument(models.Model):
     class DocumentType(models.TextChoices):
-        FINISHED_SALE_OUT = "finished_sale_out", "成品销售出库"
-        FINISHED_PRODUCTION_IN = "finished_production_in", "成品入库"
-        RAW_PURCHASE_IN = "raw_purchase_in", "原料入库"
-        RAW_SALE_OUT = "raw_sale_out", "原料出库"
+        FINISHED_SALE_OUT = "finished_sale_out", "Finished Sale Out"
+        FINISHED_PRODUCTION_IN = "finished_production_in", "Finished Production In"
+        RAW_PURCHASE_IN = "raw_purchase_in", "Raw Purchase In"
+        RAW_SALE_OUT = "raw_sale_out", "Raw Sale Out"
 
     class Status(models.TextChoices):
-        CONFIRMED = "confirmed", "已确认"
-        VOID = "void", "已作废"
+        CONFIRMED = "confirmed", "Confirmed"
+        VOID = "void", "Void"
 
-    document_no = models.CharField("单号", max_length=64, unique=True)
+    document_no = models.CharField("Document No", max_length=64, unique=True)
     document_type = models.CharField(
-        "单据类型",
+        "Document Type",
         max_length=32,
         choices=DocumentType.choices,
         default=DocumentType.FINISHED_SALE_OUT,
     )
-    document_date = models.DateField("单据日期")
+    document_date = models.DateField("Document Date")
     customer = models.ForeignKey(
         Customer,
-        verbose_name="客户",
+        verbose_name="Customer",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
     )
     supplier = models.ForeignKey(
         Supplier,
-        verbose_name="供应商",
+        verbose_name="Supplier",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
     )
-    partner_code = models.CharField("往来单位编码", max_length=64, blank=True)
-    partner_name = models.CharField("往来单位", max_length=255, blank=True)
-    contact_name = models.CharField("联系人", max_length=128, blank=True)
-    phone = models.CharField("联系电话", max_length=128, blank=True)
-    address = models.CharField("地址", max_length=255, blank=True)
-    shipping_method = models.CharField("运输方式", max_length=128, blank=True)
+    partner_code = models.CharField("Partner Code", max_length=64, blank=True)
+    partner_name = models.CharField("Partner Name", max_length=255, blank=True)
+    contact_name = models.CharField("Contact", max_length=128, blank=True)
+    phone = models.CharField("Phone", max_length=128, blank=True)
+    address = models.CharField("Address", max_length=255, blank=True)
+    shipping_method = models.CharField("Shipping Method", max_length=128, blank=True)
     total_amount = models.DecimalField(
-        "合计金额",
+        "Total Amount",
         max_digits=14,
         decimal_places=2,
         default=0,
     )
     status = models.CharField(
-        "状态",
+        "Status",
         max_length=16,
         choices=Status.choices,
         default=Status.CONFIRMED,
     )
-    remark = models.TextField("备注", blank=True)
-    source_file = models.CharField("来源文件", max_length=255, blank=True)
-    source_sheet = models.CharField("来源表", max_length=128, blank=True)
-    source_row = models.PositiveIntegerField("来源行号", null=True, blank=True)
-    created_at = models.DateTimeField("创建时间", auto_now_add=True)
-    updated_at = models.DateTimeField("更新时间", auto_now=True)
+    remark = models.TextField("Remark", blank=True)
+    source_file = models.CharField("Source File", max_length=255, blank=True)
+    source_sheet = models.CharField("Source Sheet", max_length=128, blank=True)
+    source_row = models.PositiveIntegerField("Source Row", null=True, blank=True)
+    created_at = models.DateTimeField("Created At", auto_now_add=True)
+    updated_at = models.DateTimeField("Updated At", auto_now=True)
 
     class Meta:
         ordering = ["-document_date", "-id"]
-        verbose_name = "业务单据"
-        verbose_name_plural = "业务单据"
+        verbose_name = "Business Document"
+        verbose_name_plural = "Business Documents"
 
     def __str__(self):
         return self.document_no
@@ -77,37 +77,32 @@ class BusinessDocumentLine(models.Model):
         related_name="lines",
         on_delete=models.CASCADE,
     )
-    line_no = models.PositiveIntegerField("行号")
-    warehouse = models.CharField("仓库", max_length=128, blank=True)
-    business_type = models.CharField("业务类型", max_length=128, blank=True)
+    line_no = models.PositiveIntegerField("Line No")
+    warehouse = models.CharField("Warehouse", max_length=128, blank=True)
+    business_type = models.CharField("Business Type", max_length=128, blank=True)
     item = models.ForeignKey(
         Item,
-        verbose_name="货品",
+        verbose_name="Item",
         null=True,
         blank=True,
         on_delete=models.PROTECT,
     )
-    item_code = models.CharField("编码", max_length=64, blank=True)
-    item_name = models.CharField("名称", max_length=255, blank=True)
-    spec = models.CharField("规格型号", max_length=255, blank=True)
-    unit = models.CharField("单位", max_length=32, blank=True)
-    unit_price = models.DecimalField("单价", max_digits=14, decimal_places=4, default=0)
-    quantity = models.DecimalField("数量", max_digits=14, decimal_places=4, default=0)
-    discount_rate = models.DecimalField(
-        "折扣",
-        max_digits=8,
-        decimal_places=4,
-        default=1,
-    )
-    amount = models.DecimalField("金额", max_digits=14, decimal_places=2, default=0)
-    remark = models.CharField("备注", max_length=255, blank=True)
-    source_row = models.PositiveIntegerField("来源行号", null=True, blank=True)
+    item_code = models.CharField("Item Code", max_length=64, blank=True)
+    item_name = models.CharField("Item Name", max_length=255, blank=True)
+    spec = models.CharField("Spec", max_length=255, blank=True)
+    unit = models.CharField("Unit", max_length=32, blank=True)
+    unit_price = models.DecimalField("Unit Price", max_digits=14, decimal_places=4, default=0)
+    quantity = models.IntegerField("Quantity", default=0)
+    discount_rate = models.DecimalField("Discount Rate", max_digits=8, decimal_places=4, default=1)
+    amount = models.DecimalField("Amount", max_digits=14, decimal_places=2, default=0)
+    remark = models.CharField("Remark", max_length=255, blank=True)
+    source_row = models.PositiveIntegerField("Source Row", null=True, blank=True)
 
     class Meta:
         ordering = ["line_no", "id"]
         unique_together = [("document", "line_no")]
-        verbose_name = "单据明细"
-        verbose_name_plural = "单据明细"
+        verbose_name = "Business Document Line"
+        verbose_name_plural = "Business Document Lines"
 
     def __str__(self):
         return f"{self.document.document_no}-{self.line_no}"

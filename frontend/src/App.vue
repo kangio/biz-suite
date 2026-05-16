@@ -28,6 +28,8 @@
           <el-menu-item index="/master-data/suppliers">供应商管理</el-menu-item>
           <el-menu-item index="/master-data/raw-materials">原料管理</el-menu-item>
           <el-menu-item index="/master-data/finished-goods">成品管理</el-menu-item>
+          <el-menu-item index="/master-data/warehouses">仓库管理</el-menu-item>
+          <el-menu-item index="/master-data/employees">员工管理</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/purchase">

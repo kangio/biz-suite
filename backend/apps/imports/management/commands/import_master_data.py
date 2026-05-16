@@ -1,5 +1,5 @@
 import csv
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from django.conf import settings
@@ -28,6 +28,16 @@ def decimal_value(value):
 def int_value(value):
     text = clean(value)
     return int(text) if text.isdigit() else None
+
+
+def quantity_value(value):
+    text = clean(value).replace(",", "")
+    if not text:
+        return 0
+    try:
+        return int(Decimal(text).to_integral_value(rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError):
+        return 0
 
 
 class Command(BaseCommand):
@@ -132,9 +142,9 @@ class Command(BaseCommand):
                     "sale_price": decimal_value(row.get("售价")),
                     "purchase_price": decimal_value(row.get("进价")),
                     "category": clean(row.get("类别")),
-                    "current_qty": decimal_value(row.get("实时库存")),
-                    "stock_warning_qty": decimal_value(row.get("库存下限设置")),
-                    "opening_qty": decimal_value(row.get("期初数量")),
+                    "current_qty": quantity_value(row.get("实时库存")),
+                    "stock_warning_qty": quantity_value(row.get("库存下限设置")),
+                    "opening_qty": quantity_value(row.get("期初数量")),
                     "opening_unit_price": decimal_value(row.get("单价")),
                     "opening_amount": decimal_value(row.get("金额")),
                     "source_file": clean(row.get("__source_file")),

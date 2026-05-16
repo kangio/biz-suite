@@ -74,6 +74,14 @@ export interface ItemOption {
   purchase_price: string;
 }
 
+export interface WarehouseOption {
+  id: number;
+  code: string;
+  name: string;
+  phone: string;
+  address: string;
+}
+
 export interface AppConfig {
   app_name: string;
   app_title: string;
