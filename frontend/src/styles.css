@@ -11,11 +11,13 @@
 
 body {
   margin: 0;
+  overflow-x: hidden;
 }
 
 .app-shell {
   min-height: 100vh;
   min-width: 0;
+  overflow-x: hidden;
 }
 
 .sidebar {
@@ -59,6 +61,7 @@ body {
 .topbar-actions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .app-footer {
@@ -81,6 +84,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
 }
 
@@ -151,6 +155,7 @@ body {
   background: #ffffff;
   border: 1px solid #d9e2ec;
   border-radius: 8px;
+  min-width: 0;
 }
 
 .dashboard-grid {
@@ -427,6 +432,20 @@ body {
   /* 搜索框在小屏幕上调整 */
   .global-search {
     max-width: 100% !important;
+  }
+
+  .sidebar {
+    width: 84vw;
+    max-width: 320px;
+    left: -84vw;
+  }
+
+  .sidebar.sidebar-open {
+    left: 0;
+  }
+
+  .brand {
+    padding: 16px;
   }
 
   /* 表格列宽调整 */

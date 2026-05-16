@@ -1,144 +1,272 @@
 <template>
-  <section class="page-header">
-    <div>
+  <section class="page-header dashboard-header">
+    <div class="header-copy">
       <h1>经营工作台</h1>
-      <p>汇总当前数据库中的客户、单据、收款和应收情况。</p>
+      <p>
+        聚合客户、员工、单据和回款数据，先看总览，再看按月趋势，最后回到最近单据。
+      </p>
     </div>
-    <el-button @click="loadDashboard">
-      <el-icon><Refresh /></el-icon>
-      刷新数据
-    </el-button>
+    <div class="header-actions">
+      <el-tag type="info" effect="plain">最近刷新：{{ lastUpdatedLabel }}</el-tag>
+      <el-button @click="loadDashboard">
+        <el-icon><Refresh /></el-icon>
+        刷新数据
+      </el-button>
+    </div>
   </section>
 
-  <!-- 核心指标区域 -->
-  <section class="core-metrics">
-    <article
-      v-for="metric in coreMetrics"
-      :key="metric.label"
-      class="metric-card metric-card-rich"
-    >
-      <span class="metric-icon" :style="{ background: metric.color }">
-        <el-icon><component :is="metric.icon" /></el-icon>
-      </span>
+  <section class="dashboard-section">
+    <div class="section-head">
       <div>
-        <span>{{ metric.label }}</span>
-        <strong>{{ metric.value }}</strong>
-        <small>{{ metric.note }}</small>
+        <h2>数据看板</h2>
+        <p>核心经营指标和新增员工数据，先看当前盘面。</p>
       </div>
-    </article>
+    </div>
+
+    <div class="metric-grid">
+      <article
+        v-for="metric in dashboardMetrics"
+        :key="metric.label"
+        class="work-panel metric-card"
+      >
+        <span class="metric-icon" :style="{ background: metric.color }">
+          <el-icon><component :is="metric.icon" /></el-icon>
+        </span>
+        <div class="metric-copy">
+          <span class="metric-label">{{ metric.label }}</span>
+          <strong class="metric-value">{{ metric.value }}</strong>
+          <small class="metric-note">{{ metric.note }}</small>
+        </div>
+      </article>
+    </div>
   </section>
 
-  <!-- 图表卡片区域 -->
-  <section class="charts-row">
-    <!-- 客户销售额占比 -->
-    <article class="work-panel chart-card">
-      <div class="panel-title">
-        <h2>客户销售额占比</h2>
+  <section class="dashboard-section">
+    <div class="section-head">
+      <div>
+        <h2>趋势分析</h2>
+        <p>按月查看占比、覆盖、客户趋势和员工趋势。</p>
       </div>
-      <div class="chart-container">
-        <div class="pie-chart" :style="customerSalesChart.style">
-          <span>{{ customerSalesChart.totalLabel }}</span>
+    </div>
+
+    <div class="analytics-grid">
+      <article class="work-panel analytics-card">
+        <div class="panel-title">
+          <div>
+            <h3>占比分析</h3>
+            <p>按客户统计销售额占比，查看贡献结构。</p>
+          </div>
         </div>
-        <div class="legend-list">
-          <div
-            v-for="item in customerSalesChart.items"
-            :key="item.label"
-            class="legend-row"
+        <div class="pie-layout">
+          <div class="pie-chart" :style="customerShareChart.style">
+            <span>{{ customerShareChart.totalLabel }}</span>
+          </div>
+          <div class="legend-list">
+            <div
+              v-for="item in customerShareChart.items"
+              :key="item.label"
+              class="legend-row"
+            >
+              <span class="legend-dot" :style="{ background: item.color }" />
+              <span class="legend-name">{{ item.label }}</span>
+              <strong>{{ money(item.value) }}</strong>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="work-panel analytics-card">
+        <div class="panel-title">
+          <div>
+            <h3>覆盖分析</h3>
+            <p>以月销售额与月回款额对比，观察收款覆盖。</p>
+          </div>
+          <el-tag type="success" effect="plain">覆盖率 {{ coverageRate }}%</el-tag>
+        </div>
+
+        <div class="coverage-layout">
+          <div class="coverage-ring" :style="coverageRingStyle">
+            <div class="coverage-ring-inner">
+              <strong>{{ coverageRate }}%</strong>
+              <span>当前覆盖</span>
+            </div>
+          </div>
+
+          <div class="coverage-summary">
+            <div>
+              <span>当月销售</span>
+              <strong>{{ money(currentMonthSalesAmount) }}</strong>
+            </div>
+            <div>
+              <span>当月回款</span>
+              <strong>{{ money(currentMonthReceivedAmount) }}</strong>
+            </div>
+            <div>
+              <span>本月应收</span>
+              <strong>
+                {{ money(Math.max(currentMonthSalesAmount - currentMonthReceivedAmount, 0)) }}
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="sparkline-card">
+          <div class="sparkline-head">
+            <span>月度覆盖率</span>
+            <small>按当月回款 / 当月销售额计算</small>
+          </div>
+          <svg
+            class="sparkline"
+            viewBox="0 0 100 36"
+            preserveAspectRatio="xMidYMid meet"
+            aria-hidden="true"
           >
-            <span class="legend-dot" :style="{ background: item.color }" />
-            <span>{{ item.label }}</span>
-            <strong>{{ money(item.value) }}</strong>
+            <path d="M 0 34 L 100 34" class="sparkline-axis" />
+            <path :d="coverageSparkline.path" class="sparkline-line" />
+            <circle
+              v-for="dot in coverageSparkline.dots"
+              :key="dot.label"
+              :cx="dot.cx"
+              :cy="dot.cy"
+              r="1.5"
+              class="sparkline-dot"
+            />
+          </svg>
+          <div class="sparkline-labels">
+            <span v-for="label in coverageSparkline.labels" :key="label.key">
+              {{ label.label }}
+            </span>
           </div>
         </div>
-      </div>
-    </article>
+      </article>
 
-    <!-- 收款覆盖 -->
-    <article class="work-panel chart-card">
-      <div class="panel-title">
-        <h2>收款覆盖</h2>
-      </div>
-      <div class="chart-container">
-        <div class="pie-chart" :style="receivableChart.style">
-          <span>{{ receivableCoverage }}%</span>
-        </div>
-        <div class="legend-list">
-          <div
-            v-for="item in receivableChart.items"
-            :key="item.label"
-            class="legend-row"
-          >
-            <span class="legend-dot" :style="{ background: item.color }" />
-            <span>{{ item.label }}</span>
-            <strong>{{ money(item.value) }}</strong>
+      <article class="work-panel analytics-card">
+        <div class="panel-title">
+          <div>
+            <h3>客户趋势</h3>
+            <p>纵向柱状图展示月新增客户，曲线展示累计客户。</p>
           </div>
         </div>
-      </div>
-    </article>
-
-    <!-- 新增客户趋势 -->
-    <article class="work-panel chart-card">
-      <div class="panel-title">
-        <h2>新增客户趋势</h2>
-      </div>
-      <div class="bar-list">
-        <div v-for="item in newCustomerBars" :key="item.label" class="bar-row">
-          <span>{{ item.label }}</span>
-          <div class="bar-track">
-            <div class="bar-fill" :style="{ width: item.width, background: item.color }" />
-          </div>
-          <strong>{{ item.value }}</strong>
+        <div class="trend-legend">
+          <span>
+            <i :style="{ background: customerTrendChart.barColor }" />
+            月新增客户
+          </span>
+          <span>
+            <i :style="{ background: customerTrendChart.lineColor }" />
+            累计客户
+          </span>
         </div>
-      </div>
-    </article>
-
-    <!-- 单据结构 -->
-    <article class="work-panel chart-card">
-      <div class="panel-title">
-        <h2>业务单据构成</h2>
-      </div>
-      <div class="document-type-list">
-        <div
-          v-for="item in documentTypeRows"
-          :key="item.label"
-          class="document-type-item"
+        <svg
+          class="combo-chart"
+          viewBox="0 0 240 100"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
         >
-          <span class="document-type-dot" :style="{ background: item.color }" />
-          <div class="document-type-info">
-            <span class="document-type-label">{{ item.label }}</span>
-            <strong class="document-type-count">{{ item.value }}</strong>
+          <g v-for="gridLine in chartGridLines" :key="gridLine" class="chart-grid">
+            <line x1="12" :y1="gridLine" x2="232" :y2="gridLine" />
+          </g>
+          <rect
+            v-for="bar in customerTrendChart.barRects"
+            :key="`${bar.series}-${bar.label}`"
+            :x="bar.x"
+            :y="bar.y"
+            :width="bar.width"
+            :height="bar.height"
+            :fill="bar.color"
+            rx="1.2"
+            ry="1.2"
+          />
+          <path :d="customerTrendChart.linePath" :stroke="customerTrendChart.lineColor" class="chart-line" />
+          <circle
+            v-for="dot in customerTrendChart.lineDots"
+            :key="dot.label"
+            :cx="dot.cx"
+            :cy="dot.cy"
+            r="1.6"
+            :fill="customerTrendChart.lineColor"
+          />
+          <g v-for="label in customerTrendChart.axisLabels" :key="label.key">
+            <text :x="label.x" y="96" class="chart-axis-label">{{ label.label }}</text>
+          </g>
+        </svg>
+      </article>
+
+      <article class="work-panel analytics-card">
+        <div class="panel-title">
+          <div>
+            <h3>员工趋势</h3>
+            <p>纵向柱状图展示月新增员工，曲线展示累计员工。</p>
           </div>
         </div>
-      </div>
-    </article>
+        <div class="trend-legend">
+          <span>
+            <i :style="{ background: employeeTrendChart.barColor }" />
+            月新增员工
+          </span>
+          <span>
+            <i :style="{ background: employeeTrendChart.lineColor }" />
+            累计员工
+          </span>
+        </div>
+        <svg
+          class="combo-chart"
+          viewBox="0 0 240 100"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+        >
+          <g v-for="gridLine in chartGridLines" :key="`employee-${gridLine}`" class="chart-grid">
+            <line x1="12" :y1="gridLine" x2="232" :y2="gridLine" />
+          </g>
+          <rect
+            v-for="bar in employeeTrendChart.barRects"
+            :key="`${bar.series}-${bar.label}`"
+            :x="bar.x"
+            :y="bar.y"
+            :width="bar.width"
+            :height="bar.height"
+            :fill="bar.color"
+            rx="1.2"
+            ry="1.2"
+          />
+          <path :d="employeeTrendChart.linePath" :stroke="employeeTrendChart.lineColor" class="chart-line" />
+          <circle
+            v-for="dot in employeeTrendChart.lineDots"
+            :key="dot.label"
+            :cx="dot.cx"
+            :cy="dot.cy"
+            r="1.6"
+            :fill="employeeTrendChart.lineColor"
+          />
+          <g v-for="label in employeeTrendChart.axisLabels" :key="label.key">
+            <text :x="label.x" y="96" class="chart-axis-label">{{ label.label }}</text>
+          </g>
+        </svg>
+      </article>
+    </div>
   </section>
 
-  <!-- 数据质量和最近单据 -->
-  <section class="dashboard-bottom">
-    <!-- 数据质量 -->
-    <article class="work-panel">
-      <div class="panel-title">
-        <h2>数据质量提示</h2>
+  <section class="dashboard-section">
+    <div class="section-head">
+      <div>
+        <h2>最近单据</h2>
+        <p>保留最近录入和最近发生的业务单据，方便直接回看。</p>
       </div>
-      <ul class="signal-list">
-        <li v-for="signal in qualitySignals" :key="signal.label">
-          <span>{{ signal.label }}</span>
-          <strong>{{ signal.value }}</strong>
-        </li>
-      </ul>
-    </article>
+    </div>
 
-    <!-- 最近单据 -->
     <article class="work-panel">
-      <div class="panel-title">
-        <h2>最近业务单据</h2>
-      </div>
-      <el-table :data="recentDocuments" border empty-text="暂无单据" class="compact-table">
-        <el-table-column prop="document_date" label="日期" width="100" />
-        <el-table-column prop="document_no" label="单号" width="140" />
-        <el-table-column prop="partner_name" label="往来单位" min-width="140" />
-        <el-table-column prop="document_type_label" label="类型" width="120" />
-        <el-table-column prop="total_amount" label="金额" width="120" align="right" />
+      <el-table
+        :data="recentDocuments"
+        border
+        empty-text="暂无单据"
+        class="compact-table"
+      >
+        <el-table-column prop="document_date" label="日期" width="110" />
+        <el-table-column prop="document_no" label="单号" width="150" />
+        <el-table-column prop="partner_name" label="往来单位" min-width="160" />
+        <el-table-column prop="document_type_label" label="类型" width="130" />
+        <el-table-column prop="status_label" label="状态" width="110" />
+        <el-table-column prop="total_amount" label="金额" width="130" align="right" />
       </el-table>
     </article>
   </section>
@@ -147,30 +275,17 @@
 <script setup lang="ts">
 import {
   Coin,
-  OfficeBuilding,
+  PieChart,
   Refresh,
   Tickets,
-  Service,
-  TrendCharts
+  TrendCharts,
+  UserFilled
 } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { computed, onMounted, ref } from "vue";
 
 import { apiClient } from "../api/client";
-import type {
-  BusinessDocument,
-  ItemOption,
-  PartnerOption,
-  PaymentRecord
-} from "../types";
-
-const chartColors = ["#1f4e79", "#0f766e", "#b45309", "#7c3aed", "#be123c"];
-
-const customers = ref<PartnerOption[]>([]);
-const items = ref<ItemOption[]>([]);
-const allDocuments = ref<BusinessDocument[]>([]);
-const recentDocuments = ref<BusinessDocument[]>([]);
-const payments = ref<PaymentRecord[]>([]);
+import type { BusinessDocument, EmployeeOption, PartnerOption, PaymentRecord } from "../types";
 
 interface PaginatedResponse<T> {
   next: string | null;
@@ -183,21 +298,75 @@ interface ChartItem {
   color: string;
 }
 
-type ChartRow = [string, number];
+interface MonthlyLabel {
+  key: string;
+  label: string;
+}
 
-async function fetchAll<T>(url: string): Promise<T[]> {
-  const response = await apiClient.get<T[] | PaginatedResponse<T>>(url);
-  if (Array.isArray(response.data)) {
-    return response.data;
-  }
+interface Series {
+  name: string;
+  color: string;
+  values: number[];
+}
 
-  const rows = [...response.data.results];
-  if (response.data.next) {
+interface ChartRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+  label: string;
+  series: string;
+}
+
+interface ChartDot {
+  cx: number;
+  cy: number;
+  label: string;
+}
+
+interface LineChart {
+  labels: MonthlyLabel[];
+  path: string;
+  dots: ChartDot[];
+}
+
+interface ComboChart {
+  axisLabels: Array<{ key: string; x: number; label: string }>;
+  barColor: string;
+  barRects: ChartRect[];
+  lineColor: string;
+  lineDots: ChartDot[];
+  linePath: string;
+}
+
+const chartColors = ["#2457d6", "#0f766e", "#b45309", "#7c3aed", "#be123c"];
+const coverageColors = ["#0f766e", "#d9e2ec"];
+const rollingMonths = buildRollingMonths(6);
+
+const customers = ref<PartnerOption[]>([]);
+const employees = ref<EmployeeOption[]>([]);
+const allDocuments = ref<BusinessDocument[]>([]);
+const recentDocuments = ref<BusinessDocument[]>([]);
+const payments = ref<PaymentRecord[]>([]);
+const loadedAt = ref<Date | null>(null);
+
+function fetchAll<T>(url: string): Promise<T[]> {
+  return apiClient.get<T[] | PaginatedResponse<T>>(url).then(async (response) => {
+    if (Array.isArray(response.data)) {
+      return response.data;
+    }
+
+    const rows = [...response.data.results];
+    if (!response.data.next) {
+      return rows;
+    }
+
     const nextUrl = new URL(response.data.next);
     const nextPath = nextUrl.pathname.replace(/^\/api/, "");
     rows.push(...(await fetchAll<T>(`${nextPath}${nextUrl.search}`)));
-  }
-  return rows;
+    return rows;
+  });
 }
 
 function amount(value: string | number | null | undefined) {
@@ -212,8 +381,67 @@ function money(value: number) {
   });
 }
 
-function dateKey(value: string | undefined) {
-  return value ? value.slice(0, 7) : "未记录";
+function integer(value: number) {
+  return Math.round(value).toLocaleString("zh-CN");
+}
+
+function buildRollingMonths(count: number): MonthlyLabel[] {
+  const labels: MonthlyLabel[] = [];
+  const current = new Date();
+
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const date = new Date(current.getFullYear(), current.getMonth() - offset, 1);
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    labels.push({
+      key: `${date.getFullYear()}-${month}`,
+      label: `${month}月`
+    });
+  }
+
+  return labels;
+}
+
+function monthKey(value?: string | null) {
+  return value ? value.slice(0, 7) : "";
+}
+
+function countByMonth<T>(
+  rows: T[],
+  getDate: (row: T) => string | null | undefined
+): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const row of rows) {
+    const key = monthKey(getDate(row));
+    if (!key) {
+      continue;
+    }
+    result.set(key, (result.get(key) ?? 0) + 1);
+  }
+  return result;
+}
+
+function sumByMonth<T>(
+  rows: T[],
+  getDate: (row: T) => string | null | undefined,
+  getValue: (row: T) => number
+): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const row of rows) {
+    const key = monthKey(getDate(row));
+    if (!key) {
+      continue;
+    }
+    result.set(key, (result.get(key) ?? 0) + getValue(row));
+  }
+  return result;
+}
+
+function cumulative(values: number[]) {
+  let total = 0;
+  return values.map((value) => {
+    total += value;
+    return total;
+  });
 }
 
 function makePieChart(items: ChartItem[], totalLabel?: string) {
@@ -230,7 +458,6 @@ function makePieChart(items: ChartItem[], totalLabel?: string) {
 
   return {
     items,
-    total,
     totalLabel: totalLabel ?? money(total),
     style: {
       background:
@@ -238,6 +465,95 @@ function makePieChart(items: ChartItem[], totalLabel?: string) {
           ? `conic-gradient(${stops.join(", ")})`
           : "conic-gradient(#e5ebf1 0% 100%)"
     }
+  };
+}
+
+function makeLineChart(labels: MonthlyLabel[], values: number[], maxValue?: number): LineChart {
+  const chartMax = maxValue ?? Math.max(...values, 1);
+  const left = 8;
+  const right = 4;
+  const top = 8;
+  const height = 78;
+  const width = 100 - left - right;
+  const band = labels.length > 0 ? width / labels.length : width;
+
+  const dots = labels.map((label, index) => {
+    const cx = left + band * index + band / 2;
+    const ratio = chartMax > 0 ? values[index] / chartMax : 0;
+    const cy = top + height - ratio * height;
+    return { cx, cy, label: label.key };
+  });
+
+  const path = dots
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.cx} ${point.cy}`)
+    .join(" ");
+
+  return { labels, path, dots };
+}
+
+function makeComboChart(
+  labels: MonthlyLabel[],
+  bars: Series[],
+  lines: Series[]
+): ComboChart {
+  const numericValues = [
+    ...bars.flatMap((series) => series.values),
+    ...lines.flatMap((series) => series.values)
+  ];
+  const maxValue = Math.max(...numericValues, 1);
+  const left = 12;
+  const right = 8;
+  const top = 8;
+  const height = 74;
+  const width = 240 - left - right;
+  const band = labels.length > 1 ? width / (labels.length - 1) : width;
+  const barWidth = bars.length > 0 ? Math.max(8, band * 0.44) : 0;
+
+  const barRects: ChartRect[] = [];
+  bars.forEach((series, seriesIndex) => {
+    series.values.forEach((value, index) => {
+      const ratio = value / maxValue;
+      const barHeight = ratio * height;
+      const centerX = left + index * band;
+      const x = centerX - barWidth / 2 + seriesIndex * 0;
+      const y = top + height - barHeight;
+      barRects.push({
+        x,
+        y,
+        width: barWidth,
+        height: barHeight,
+        color: series.color,
+        label: labels[index]?.key ?? String(index),
+        series: series.name
+      });
+    });
+  });
+
+  const lineSeries = lines[0];
+  const lineDots: ChartDot[] = lineSeries
+    ? lineSeries.values.map((value, index) => {
+        const ratio = value / maxValue;
+        const cx = left + index * band;
+        const cy = top + height - ratio * height;
+        return { cx, cy, label: labels[index]?.key ?? String(index) };
+      })
+    : [];
+
+  const linePath = lineDots
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.cx} ${point.cy}`)
+    .join(" ");
+
+  return {
+    axisLabels: labels.map((label, index) => ({
+      key: label.key,
+      x: left + index * band,
+      label: label.label
+    })),
+    barColor: bars[0]?.color ?? "#2457d6",
+    barRects,
+    lineColor: lineSeries?.color ?? "#2457d6",
+    lineDots,
+    linePath
   };
 }
 
@@ -267,57 +583,71 @@ const receivableAmount = computed(
   () => openingReceivable.value + salesAmount.value - receivedAmount.value
 );
 
-const receivableCoverage = computed(() => {
-  const due = openingReceivable.value + salesAmount.value;
-  if (due <= 0) {
-    return 0;
-  }
-  return Math.min(100, Math.round((receivedAmount.value / due) * 100));
+const currentMonthKey = rollingMonths[rollingMonths.length - 1]?.key ?? "";
+
+const customerMonthlyCounts = computed(() => {
+  const rows = countByMonth(customers.value, (row) => row.created_at);
+  return rollingMonths.map((month) => rows.get(month.key) ?? 0);
 });
 
-// 核心指标配置
-const coreMetrics = computed(() => [
-  {
-    label: "客户数量",
-    value: customers.value.length.toString(),
-    note: "客户基础资料总数",
-    icon: OfficeBuilding,
-    color: "#1f4e79"
-  },
-  {
-    label: "销售额",
-    value: money(salesAmount.value),
-    note: "已确认成品销售",
-    icon: TrendCharts,
-    color: "#0f766e"
-  },
-  {
-    label: "收款额",
-    value: money(receivedAmount.value),
-    note: "已录入收款记录",
-    icon: Coin,
-    color: "#10b981"
-  },
-  {
-    label: "业务单据",
-    value: allDocuments.value.length.toString(),
-    note: "当前业务单据总数",
-    icon: Tickets,
-    color: "#3b82f6"
-  },
-  {
-    label: "待收余额",
-    value: money(Math.max(receivableAmount.value, 0)),
-    note: "应收未收金额",
-    icon: Service,
-    color: "#f59e0b"
-  }
-]);
+const employeeMonthlyCounts = computed(() => {
+  const rows = countByMonth(employees.value, (row) => row.created_at);
+  return rollingMonths.map((month) => rows.get(month.key) ?? 0);
+});
 
-const customerSalesChart = computed(() => {
+const monthlySalesAmount = computed(() => {
+  const rows = sumByMonth(
+    salesDocuments.value,
+    (row) => row.document_date,
+    (row) => amount(row.total_amount)
+  );
+  return rollingMonths.map((month) => rows.get(month.key) ?? 0);
+});
+
+const monthlyReceivedAmount = computed(() => {
+  const rows = sumByMonth(
+    payments.value.filter((item) => item.payment_type === "receive"),
+    (row) => row.payment_date,
+    (row) => amount(row.amount)
+  );
+  return rollingMonths.map((month) => rows.get(month.key) ?? 0);
+});
+
+const currentMonthSalesAmount = computed(() => {
+  const index = rollingMonths.findIndex((month) => month.key === currentMonthKey);
+  return monthlySalesAmount.value[index] ?? 0;
+});
+
+const currentMonthReceivedAmount = computed(() => {
+  const index = rollingMonths.findIndex((month) => month.key === currentMonthKey);
+  return monthlyReceivedAmount.value[index] ?? 0;
+});
+
+const monthlyCoverageRates = computed(() =>
+  rollingMonths.map((_, index) => {
+    const sales = monthlySalesAmount.value[index] ?? 0;
+    const received = monthlyReceivedAmount.value[index] ?? 0;
+    if (sales <= 0) {
+      return 0;
+    }
+    return Math.min(100, Math.round((received / sales) * 100));
+  })
+);
+
+const coverageRate = computed(() => {
+  if (currentMonthSalesAmount.value <= 0) {
+    return 0;
+  }
+  return Math.min(
+    100,
+    Math.round((currentMonthReceivedAmount.value / currentMonthSalesAmount.value) * 100)
+  );
+});
+
+const customerShareChart = computed(() => {
   const salesByCustomer = new Map<string, number>();
   for (const document of salesDocuments.value) {
-    const name = document.partner_name || document.partner_code || "未记录客户";
+    const name = document.partner_name || document.partner_code || "未识别客户";
     salesByCustomer.set(
       name,
       (salesByCustomer.get(name) ?? 0) + amount(document.total_amount)
@@ -327,112 +657,147 @@ const customerSalesChart = computed(() => {
   const sortedRows = [...salesByCustomer.entries()].sort((a, b) => b[1] - a[1]);
   const topRows = sortedRows.slice(0, 4);
   const otherAmount = sortedRows.slice(4).reduce((sum, row) => sum + row[1], 0);
-  const chartRows: ChartRow[] =
-    otherAmount > 0 ? [...topRows, ["其他客户", otherAmount]] : topRows;
+  const chartRows = otherAmount > 0 ? [...topRows, ["其他客户", otherAmount]] : topRows;
 
   return makePieChart(
     chartRows.map(([label, value], index) => ({
-      label,
-      value,
+      label: String(label),
+      value: Number(value),
       color: chartColors[index % chartColors.length]
-    }))
+    })),
+    money(salesAmount.value)
   );
 });
 
-const newCustomerBars = computed(() => {
-  const rows = new Map<string, number>();
-  for (const customer of customers.value) {
-    const key = dateKey(customer.created_at);
-    rows.set(key, (rows.get(key) ?? 0) + 1);
-  }
+const coverageRingStyle = computed(() => ({
+  background: `conic-gradient(${coverageColors[0]} 0% ${coverageRate.value}%, ${coverageColors[1]} ${coverageRate.value}% 100%)`
+}));
 
-  const sortedRows = [...rows.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  const latestRows = sortedRows.slice(-6);
-  const maxValue = Math.max(...latestRows.map((row) => row[1]), 0);
-  return latestRows.map(([label, value]) => ({
-    label,
-    value,
-    width: maxValue > 0 ? `${Math.max(6, (value / maxValue) * 100)}%` : "0%",
-    color: "#3b82f6"
-  }));
+const coverageSparkline = computed(() => {
+  const chart = makeLineChart(rollingMonths, monthlyCoverageRates.value, 100);
+  return {
+    labels: chart.labels,
+    path: chart.path,
+    dots: chart.dots
+  };
 });
 
-const receivableChart = computed(() =>
-  makePieChart(
+const customerTrendChart = computed(() =>
+  makeComboChart(
+    rollingMonths,
     [
-      { label: "已收款", value: receivedAmount.value, color: "#0f766e" },
       {
-        label: "应收余额",
-        value: Math.max(receivableAmount.value, 0),
-        color: "#b45309"
+        name: "月新增客户",
+        color: "#2457d6",
+        values: customerMonthlyCounts.value
       }
     ],
-    `${receivableCoverage.value}%`
+    [
+      {
+        name: "累计客户",
+        color: "#0f766e",
+        values: cumulative(customerMonthlyCounts.value)
+      }
+    ]
   )
 );
 
-const documentTypeRows = computed(() => [
+const employeeTrendChart = computed(() =>
+  makeComboChart(
+    rollingMonths,
+    [
+      {
+        name: "月新增员工",
+        color: "#7c3aed",
+        values: employeeMonthlyCounts.value
+      }
+    ],
+    [
+      {
+        name: "累计员工",
+        color: "#b45309",
+        values: cumulative(employeeMonthlyCounts.value)
+      }
+    ]
+  )
+);
+
+const dashboardMetrics = computed(() => [
   {
-    label: "成品销售出库",
-    value: allDocuments.value.filter((item) => item.document_type === "finished_sale_out")
-      .length,
-    color: "#1f4e79"
+    label: "客户总数",
+    value: integer(customers.value.length),
+    note: `本月新增 ${integer(customerMonthlyCounts.value.at(-1) ?? 0)} 个`,
+    icon: PieChart,
+    color: "#2457d6"
   },
   {
-    label: "成品入库",
-    value: allDocuments.value.filter(
-      (item) => item.document_type === "finished_production_in"
-    ).length,
+    label: "员工总数",
+    value: integer(employees.value.length),
+    note: `本月新增 ${integer(employeeMonthlyCounts.value.at(-1) ?? 0)} 人`,
+    icon: UserFilled,
+    color: "#7c3aed"
+  },
+  {
+    label: "销售金额",
+    value: money(salesAmount.value),
+    note: `最近 ${rollingMonths.length} 个月销售汇总`,
+    icon: TrendCharts,
     color: "#0f766e"
   },
   {
-    label: "原料入库",
-    value: allDocuments.value.filter((item) => item.document_type === "raw_purchase_in")
-      .length,
+    label: "收款金额",
+    value: money(receivedAmount.value),
+    note: `覆盖率 ${coverageRate.value}%`,
+    icon: Coin,
+    color: "#10b981"
+  },
+  {
+    label: "应收余额",
+    value: money(Math.max(receivableAmount.value, 0)),
+    note: "按现有开单、收款和期初应收计算",
+    icon: Tickets,
     color: "#b45309"
   },
   {
-    label: "原料出库",
-    value: allDocuments.value.filter((item) => item.document_type === "raw_sale_out")
-      .length,
-    color: "#7c3aed"
+    label: "业务单据",
+    value: integer(allDocuments.value.length),
+    note: "当前数据库中的单据总量",
+    icon: Refresh,
+    color: "#475467"
   }
 ]);
 
-const qualitySignals = computed(() => [
-  {
-    label: "缺少往来单位的单据",
-    value: allDocuments.value.filter((item) => !item.partner_code || !item.partner_name)
-      .length
-  },
-  {
-    label: "金额为 0 的单据",
-    value: allDocuments.value.filter((item) => amount(item.total_amount) === 0).length
-  },
-  {
-    label: "已作废单据",
-    value: allDocuments.value.filter((item) => item.status === "void").length
-  },
-  {
-    label: "缺少单位的货品",
-    value: items.value.filter((item) => !item.unit).length
+const chartGridLines = [20, 40, 60, 80];
+
+const lastUpdatedLabel = computed(() => {
+  if (!loadedAt.value) {
+    return "未刷新";
   }
-]);
+  return loadedAt.value.toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+});
 
 async function loadDashboard() {
   try {
-    const [customerRows, itemRows, documentRows, paymentRows] = await Promise.all([
+    const [customerRows, employeeRows, documentRows, paymentRows] = await Promise.all([
       fetchAll<PartnerOption>("/customers/"),
-      fetchAll<ItemOption>("/items/"),
+      fetchAll<EmployeeOption>("/employees/"),
       fetchAll<BusinessDocument>("/business-documents/"),
       fetchAll<PaymentRecord>("/payments/")
     ]);
 
     customers.value = customerRows;
-    items.value = itemRows;
-    allDocuments.value = documentRows;
-    recentDocuments.value = documentRows.slice(0, 8);
+    employees.value = employeeRows;
+    allDocuments.value = [...documentRows].sort((a, b) =>
+      b.document_date.localeCompare(a.document_date) || b.id - a.id
+    );
+    recentDocuments.value = allDocuments.value.slice(0, 8);
     payments.value = paymentRows;
+    loadedAt.value = new Date();
   } catch {
     ElMessage.error("读取工作台数据失败");
   }
@@ -442,79 +807,357 @@ onMounted(loadDashboard);
 </script>
 
 <style scoped>
-/* 核心指标 */
-.core-metrics {
+.dashboard-header {
+  align-items: flex-start;
+}
+
+.header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #2457d6;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.dashboard-header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.dashboard-header p {
+  margin: 0;
+  color: #667085;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dashboard-section {
+  margin-bottom: 20px;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.section-head h2,
+.panel-title h3 {
+  margin: 0;
+}
+
+.section-head p,
+.panel-title p {
+  margin: 6px 0 0;
+  color: #667085;
+}
+
+.metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
-  margin-bottom: 20px;
 }
 
-/* 图表区域 */
-.charts-row {
+.metric-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 118px;
+}
+
+.metric-icon {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: #ffffff;
+  border-radius: 10px;
+  font-size: 20px;
+  flex: 0 0 auto;
 }
 
-.chart-card {
+.metric-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
 
-/* 底部区域 */
-.dashboard-bottom {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+.metric-label {
+  color: #667085;
+  font-size: 13px;
 }
 
-/* 图表容器 */
-.chart-container {
+.metric-value {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.metric-note {
+  color: #94a3b8;
+}
+
+.analytics-grid {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.analytics-card {
+  min-width: 0;
+}
+
+.panel-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pie-layout {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 16px;
   align-items: center;
-  gap: 16px;
 }
 
-/* 文档类型列表 */
-.document-type-list {
+.pie-chart {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+}
+
+.pie-chart::after {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  background: #ffffff;
+  border-radius: 50%;
+  content: "";
+}
+
+.pie-chart span {
+  position: relative;
+  z-index: 1;
+  max-width: 90px;
+  color: #1f2937;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  word-break: break-all;
+}
+
+.legend-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 0;
 }
 
-.document-type-item {
-  display: flex;
+.legend-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 10px 0;
+  gap: 10px;
+  color: #475467;
 }
 
-.document-type-dot {
-  width: 8px;
-  height: 8px;
+.legend-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.coverage-layout {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.coverage-ring {
+  display: grid;
+  place-items: center;
+  width: 140px;
+  height: 140px;
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
-.document-type-info {
-  flex: 1;
+.coverage-ring-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 86px;
+  height: 86px;
+  background: #ffffff;
+  border-radius: 50%;
+  text-align: center;
+}
+
+.coverage-ring-inner strong {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.coverage-ring-inner span {
+  color: #667085;
+  font-size: 12px;
+}
+
+.coverage-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.coverage-summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+.coverage-summary span,
+.coverage-summary strong {
+  line-height: 1.2;
+}
+
+.coverage-summary span {
+  color: #667085;
+  font-size: 12px;
+}
+
+.coverage-summary strong {
+  font-size: 18px;
+}
+
+.sparkline-card {
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 12px;
+}
+
+.sparkline-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 
-.document-type-label {
-  color: #6b7280;
-}
-
-.document-type-count {
+.sparkline-head span {
   font-weight: 600;
 }
 
-/* 表格优化 */
+.sparkline-head small {
+  color: #667085;
+}
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+
+.sparkline-axis {
+  stroke: #d9e2ec;
+  stroke-width: 0.6;
+}
+
+.sparkline-line {
+  fill: none;
+  stroke: #2457d6;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkline-dot {
+  fill: #2457d6;
+}
+
+.sparkline-labels {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+  text-align: center;
+}
+
+.trend-legend {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 10px;
+  color: #475467;
+  font-size: 13px;
+}
+
+.trend-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trend-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.combo-chart {
+  display: block;
+  width: 100%;
+  height: 300px;
+}
+
+.chart-grid line {
+  stroke: #e5ebf1;
+  stroke-dasharray: 1.5 2;
+  stroke-width: 0.8;
+}
+
+.chart-line {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart-axis-label {
+  fill: #667085;
+  font-size: 5px;
+  text-anchor: middle;
+}
+
 .compact-table :deep(.el-table__row) {
   height: 40px;
 }
@@ -523,26 +1166,48 @@ onMounted(loadDashboard);
   padding: 8px;
 }
 
-/* 指标图标白色 */
-.metric-icon .el-icon {
-  color: #ffffff;
-}
-
-/* 指标样式优化 */
-.core-metrics .metric-card {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.core-metrics .metric-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-</style>
-
-<style scoped>
-@media (max-width: 640px) {
-  .chart-container {
+@media (max-width: 960px) {
+  .analytics-grid {
     grid-template-columns: 1fr;
+  }
+
+  .coverage-layout,
+  .pie-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .combo-chart {
+    height: 260px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-actions {
+    width: 100%;
+  }
+
+  .header-actions :deep(.el-tag),
+  .header-actions :deep(.el-button) {
+    flex: 1 1 auto;
+  }
+
+  .coverage-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .section-head,
+  .panel-title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sparkline-labels {
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .combo-chart {
+    height: 240px;
   }
 }
 </style>

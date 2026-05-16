@@ -82,6 +82,17 @@ export interface WarehouseOption {
   address: string;
 }
 
+export interface EmployeeOption {
+  id: number;
+  code: string;
+  name: string;
+  phone: string;
+  position: string;
+  department: string;
+  remark: string;
+  created_at?: string;
+}
+
 export interface AppConfig {
   app_name: string;
   app_title: string;
