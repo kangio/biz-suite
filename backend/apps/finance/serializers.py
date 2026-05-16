@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.system.numbering import next_sequential_code
+
 from .models import PaymentRecord
 
 
@@ -29,6 +31,11 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {
+            "payment_no": {"required": False},
+            "partner_code": {"required": False},
+            "partner_name": {"required": False},
+        }
 
     def validate(self, attrs):
         payment_type = attrs.get("payment_type")
@@ -59,3 +66,15 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
             attrs.update({"partner_code": supplier.code, "partner_name": supplier.name})
 
         return attrs
+
+    def create(self, validated_data):
+        if not validated_data.get("payment_no"):
+            prefix = "SK" if validated_data["payment_type"] == "receive" else "FK"
+            validated_data["payment_no"] = next_sequential_code(
+                PaymentRecord,
+                prefix,
+                width=6,
+                filter_kwargs={"payment_type": validated_data["payment_type"]},
+                field_name="payment_no",
+            )
+        return super().create(validated_data)

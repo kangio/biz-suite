@@ -11,9 +11,6 @@
 
   <section class="work-panel">
     <el-form :model="form" label-width="96px" class="form-grid">
-      <el-form-item label="编码">
-        <el-input v-model="form.code" />
-      </el-form-item>
       <el-form-item label="名称">
         <el-input v-model="form.name" />
       </el-form-item>
@@ -158,14 +155,15 @@ async function loadRecords() {
 }
 
 async function saveRecord() {
-  if (!form.code || !form.name) {
-    ElMessage.error("编码和名称必填");
+  if (!form.name) {
+    ElMessage.error("名称必填，编码由系统自动生成");
     return;
   }
 
+  const { code: _code, ...recordPayload } = form;
   const payload = isPartner.value
-    ? { ...form }
-    : { ...form, item_type: props.entityType };
+    ? { ...recordPayload }
+    : { ...recordPayload, item_type: props.entityType };
 
   await apiClient.post(endpoint.value, payload);
   resetForm();

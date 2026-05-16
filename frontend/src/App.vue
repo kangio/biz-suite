@@ -2,8 +2,8 @@
   <el-container class="app-shell">
     <el-aside class="sidebar" width="232px">
       <div class="brand">
-        <strong>BizSuite</strong>
-        <span>业务管理</span>
+        <strong>{{ appConfig.app_name }}</strong>
+        <span>{{ appConfig.app_title }}</span>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -60,13 +60,21 @@
       <el-main>
         <router-view />
       </el-main>
+      <el-footer class="app-footer" height="40px">
+        <span>{{ appConfig.company_name }}</span>
+        <span>{{ appConfig.app_name }} v{{ appConfig.version }}</span>
+        <span>本机服务 · 127.0.0.1</span>
+      </el-footer>
     </el-container>
   </el-container>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted, reactive } from "vue";
 import { useRoute } from "vue-router";
+
+import { apiClient } from "./api/client";
+import type { AppConfig } from "./types";
 
 const route = useRoute();
 const defaultOpeneds = [
@@ -78,4 +86,21 @@ const defaultOpeneds = [
 ];
 
 const activeMenu = computed(() => route.path);
+
+const appConfig = reactive<AppConfig>({
+  app_name: "BizSuite",
+  app_title: "企业经营管理平台",
+  company_name: "未配置公司名称",
+  version: "0.1.0"
+});
+
+onMounted(async () => {
+  try {
+    const response = await apiClient.get<AppConfig>("/system/app-config/");
+    Object.assign(appConfig, response.data);
+  } catch {
+    // Keep local defaults so the shell remains usable if config loading fails.
+  }
+  document.title = `${appConfig.app_name} - ${appConfig.app_title}`;
+});
 </script>

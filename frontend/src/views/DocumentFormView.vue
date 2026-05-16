@@ -10,7 +10,7 @@
   <section class="work-panel">
     <el-form label-width="120px" :model="form">
       <el-form-item label="单号">
-        <el-input v-model="form.document_no" />
+        <el-input model-value="保存时自动生成" disabled />
       </el-form-item>
       <el-form-item label="单据类型">
         <el-select v-model="form.document_type">
@@ -56,7 +56,6 @@ const router = useRouter();
 const today = new Date().toISOString().slice(0, 10);
 
 const form = reactive({
-  document_no: `DJ-${Date.now()}`,
   document_type: "finished_sale_out",
   document_date: today,
   partner_name: "",
@@ -66,8 +65,8 @@ const form = reactive({
 });
 
 async function saveDocument() {
-  if (!form.document_no || !form.document_date) {
-    ElMessage.error("单号和单据日期必填");
+  if (!form.document_date) {
+    ElMessage.error("单据日期必填，单号由系统自动生成");
     return;
   }
 

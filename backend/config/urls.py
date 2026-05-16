@@ -1,7 +1,7 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 
-from .views import health_check
+from .views import frontend_index, health_check
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -15,4 +15,6 @@ urlpatterns = [
     path("api/", include("apps.imports.urls")),
     path("api/", include("apps.reports.urls")),
     path("api/", include("apps.system.urls")),
+    path("", frontend_index, name="frontend-index"),
+    re_path(r"^(?!api/|admin/|static/|media/).*$", frontend_index, name="frontend-spa"),
 ]

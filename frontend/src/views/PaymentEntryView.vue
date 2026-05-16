@@ -10,7 +10,7 @@
     <el-form :model="form" label-width="96px" class="document-form">
       <div class="form-grid">
         <el-form-item label="单号">
-          <el-input v-model="form.payment_no" />
+          <el-input model-value="保存时自动生成" disabled />
         </el-form-item>
         <el-form-item label="日期">
           <el-date-picker
@@ -70,7 +70,6 @@ const props = defineProps<{
 }>();
 
 const today = new Date().toISOString().slice(0, 10);
-const prefix = props.paymentType === "receive" ? "SK" : "FK";
 const partnerLabel = computed(() =>
   props.paymentType === "receive" ? "客户" : "供应商"
 );
@@ -81,7 +80,6 @@ const partnerEndpoint = computed(() =>
 const partners = ref<PartnerOption[]>([]);
 
 const form = reactive({
-  payment_no: `${prefix}-${Date.now()}`,
   payment_type: props.paymentType,
   payment_date: today,
   partner_id: null as number | null,
@@ -126,7 +124,6 @@ async function savePayment() {
     return;
   }
   await apiClient.post("/payments/", {
-    payment_no: form.payment_no,
     payment_type: form.payment_type,
     payment_date: form.payment_date,
     customer: props.paymentType === "receive" ? form.partner_id : null,
@@ -145,7 +142,6 @@ watch(
   () => props.paymentType,
   async () => {
     form.payment_type = props.paymentType;
-    form.payment_no = `${props.paymentType === "receive" ? "SK" : "FK"}-${Date.now()}`;
     form.partner_id = null;
     form.partner_code = "";
     form.partner_name = "";

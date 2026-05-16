@@ -7,12 +7,12 @@ from .serializers import CustomerSerializer, SupplierSerializer
 
 
 class CustomerViewSet(ModelViewSet):
-    queryset = Customer.objects.all()
+    queryset = Customer.objects.order_by("code", "id")
     serializer_class = CustomerSerializer
     permission_classes = [AllowAny]
 
 
 class SupplierViewSet(ModelViewSet):
-    queryset = Supplier.objects.all()
+    queryset = Supplier.objects.order_by("code", "id")
     serializer_class = SupplierSerializer
     permission_classes = [AllowAny]

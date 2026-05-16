@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.system.numbering import next_sequential_code
+
 from .models import BusinessDocument, BusinessDocumentLine
 
 
@@ -62,6 +64,7 @@ class BusinessDocumentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {"document_no": {"required": False}}
 
     def validate(self, attrs):
         document_type = attrs.get("document_type")
@@ -154,6 +157,13 @@ class BusinessDocumentSerializer(serializers.ModelSerializer):
         return line_data
 
     def create(self, validated_data):
+        if not validated_data.get("document_no"):
+            validated_data["document_no"] = next_sequential_code(
+                BusinessDocument,
+                "DJ",
+                width=6,
+                field_name="document_no",
+            )
         lines_data = validated_data.pop("lines", [])
         document = BusinessDocument.objects.create(**validated_data)
         for index, line_data in enumerate(lines_data, start=1):

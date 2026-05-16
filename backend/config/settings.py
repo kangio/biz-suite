@@ -9,6 +9,11 @@ ROOT_DIR = BASE_DIR.parent
 load_dotenv(ROOT_DIR / ".env")
 
 
+def root_relative_path(value):
+    path = Path(value)
+    return path if path.is_absolute() else ROOT_DIR / path
+
+
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 
@@ -17,6 +22,12 @@ ALLOWED_HOSTS = [
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     if host.strip()
 ]
+
+# 动态添加前端应用域名配置
+app_domain = os.getenv("VITE_APP_DOMAIN")
+if app_domain:
+    ALLOWED_HOSTS.append(app_domain)
+
 if DEBUG:
     ALLOWED_HOSTS.append("testserver")
 
@@ -81,20 +92,20 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-DATA_DIR = Path(
-    os.getenv("BIZSUITE_DATA_DIR", os.getenv("JXC_DATA_DIR", ROOT_DIR / "data"))
+DATA_DIR = root_relative_path(
+    os.getenv("BIZSUITE_DATA_DIR", os.getenv("JXC_DATA_DIR", "data"))
 )
-MEDIA_ROOT = Path(
+MEDIA_ROOT = root_relative_path(
     os.getenv("BIZSUITE_MEDIA_DIR", os.getenv("JXC_MEDIA_DIR", DATA_DIR / "media"))
 )
-BACKUP_ROOT = Path(
+BACKUP_ROOT = root_relative_path(
     os.getenv("BIZSUITE_BACKUP_DIR", os.getenv("JXC_BACKUP_DIR", DATA_DIR / "backups"))
 )
 
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": Path(
+        "NAME": root_relative_path(
             os.getenv(
                 "BIZSUITE_DB_PATH",
                 os.getenv("JXC_DB_PATH", DATA_DIR / "app.sqlite3"),
@@ -146,6 +157,11 @@ MEDIA_URL = "/media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+BIZSUITE_APP_NAME = os.getenv("BIZSUITE_APP_NAME", "BizSuite")
+BIZSUITE_APP_TITLE = os.getenv("BIZSUITE_APP_TITLE", "企业经营管理平台")
+BIZSUITE_COMPANY_NAME = os.getenv("BIZSUITE_COMPANY_NAME", "未配置公司名称")
+BIZSUITE_APP_VERSION = os.getenv("BIZSUITE_APP_VERSION", "0.1.0")
+
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -166,6 +182,12 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+# 动态添加前端应用域名的CORS支持
+app_domain = os.getenv("VITE_APP_DOMAIN")
+if app_domain:
+    CORS_ALLOWED_ORIGINS.append(f"http://{app_domain}:5173")
+
 CSRF_TRUSTED_ORIGINS = CORS_ALLOWED_ORIGINS
 
 LOGIN_URL = "/admin/login/"

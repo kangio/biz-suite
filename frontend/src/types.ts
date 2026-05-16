@@ -59,6 +59,8 @@ export interface PartnerOption {
   contact_name: string;
   phone: string;
   address: string;
+  opening_balance?: string;
+  created_at?: string;
 }
 
 export interface ItemOption {
@@ -70,4 +72,11 @@ export interface ItemOption {
   item_type: string;
   sale_price: string;
   purchase_price: string;
+}
+
+export interface AppConfig {
+  app_name: string;
+  app_title: string;
+  company_name: string;
+  version: string;
 }
