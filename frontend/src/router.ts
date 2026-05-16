@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import DashboardView from "./views/DashboardView.vue";
 import DocumentEntryView from "./views/DocumentEntryView.vue";
 import DocumentFormView from "./views/DocumentFormView.vue";
-import DocumentsView from "./views/DocumentsView.vue";
+import DocumentPrintView from "./views/DocumentPrintView.vue";
 import MasterDataView from "./views/MasterDataView.vue";
 import PaymentEntryView from "./views/PaymentEntryView.vue";
 import ReportQueryView from "./views/ReportQueryView.vue";
@@ -17,14 +17,14 @@ export const router = createRouter({
       component: DashboardView
     },
     {
-      path: "/documents",
-      name: "documents",
-      component: DocumentsView
-    },
-    {
       path: "/documents/new",
       name: "document-new",
       component: DocumentFormView
+    },
+    {
+      path: "/documents/:id/print",
+      name: "document-print",
+      component: DocumentPrintView
     },
     {
       path: "/master-data/customers",
@@ -120,13 +120,13 @@ export const router = createRouter({
       path: "/reports/supplier-reconciliation",
       name: "reports-supplier-reconciliation",
       component: ReportQueryView,
-      props: { title: "供应商对账" }
+      props: { title: "供应商对账", partnerType: "supplier" }
     },
     {
       path: "/reports/customer-reconciliation",
       name: "reports-customer-reconciliation",
       component: ReportQueryView,
-      props: { title: "客户对账" }
+      props: { title: "客户对账", partnerType: "customer" }
     }
   ]
 });

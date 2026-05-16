@@ -91,10 +91,10 @@
           </template>
         </el-table-column>
         <el-table-column prop="item_code" label="编码" width="120" />
-        <el-table-column prop="item_name" label="名称" min-width="150" />
-        <el-table-column prop="spec" label="规格型号" min-width="160" />
+        <el-table-column prop="item_name" label="名称" min-width="110" />
+        <el-table-column prop="spec" label="规格型号" min-width="130" />
         <el-table-column prop="unit" label="单位" width="80" />
-        <el-table-column label="单价" width="130">
+        <el-table-column label="单价" width="200">
           <template #default="{ row }">
             <el-input-number v-model="row.unit_price" :precision="2" :min="0" />
           </template>
@@ -104,7 +104,7 @@
             <el-input-number v-model="row.quantity" :precision="0" :min="0" />
           </template>
         </el-table-column>
-        <el-table-column label="折扣" width="110">
+        <el-table-column label="折扣" width="160">
           <template #default="{ row }">
             <el-input-number v-model="row.discount_rate" :precision="2" :min="0" />
           </template>
@@ -124,14 +124,72 @@
       <div class="document-total">合计金额：{{ totalAmount.toFixed(2) }}</div>
     </el-form>
   </section>
+
+  <section v-if="props.documentType === 'finished_sale_out'" class="work-panel document-history-panel">
+    <div class="panel-title">
+      <h2>成品销售单据</h2>
+      <span class="document-query-count">
+        {{ hasActiveFilters ? "筛选结果" : "最近 5 条" }} · 共 {{ visibleDocuments.length }} 条
+      </span>
+    </div>
+
+    <el-form :model="historyFilters" label-width="88px" class="report-filter">
+      <el-form-item label="单号">
+        <el-input v-model="historyFilters.keyword" clearable placeholder="单号、客户名" />
+      </el-form-item>
+      <el-form-item label="客户">
+        <el-select
+          v-model="historyFilters.partnerId"
+          clearable
+          filterable
+          placeholder="请选择客户"
+        >
+          <el-option
+            v-for="partner in partners"
+            :key="partner.id"
+            :label="`${partner.code} ${partner.name}`"
+            :value="partner.id"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="日期范围">
+        <el-date-picker
+          v-model="historyFilters.dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-button @click="resetHistoryFilters">重置</el-button>
+        <el-button type="primary" @click="loadDocuments">刷新</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-table :data="visibleDocuments" border empty-text="暂无记录">
+      <el-table-column prop="document_date" label="日期" width="120" />
+      <el-table-column prop="document_no" label="单号" width="180" />
+      <el-table-column prop="partner_name" label="客户" min-width="180" />
+      <el-table-column prop="total_amount" label="金额" width="140" align="right" />
+      <el-table-column label="操作" width="120" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" @click="printDocument(row.id)">打印</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { ElMessage } from "element-plus";
 import { computed, onMounted, reactive, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 
 import { apiClient } from "../api/client";
 import type {
+  BusinessDocument,
   BusinessDocumentLine,
   ItemOption,
   PartnerOption,
@@ -143,6 +201,7 @@ const props = defineProps<{
   documentType: string;
 }>();
 
+const router = useRouter();
 const today = new Date().toISOString().slice(0, 10);
 const supplierDocumentTypes = ["raw_purchase_in", "finished_production_in"];
 const rawItemDocumentTypes = ["raw_purchase_in", "raw_sale_out"];
@@ -160,6 +219,58 @@ const itemType = computed(() =>
 const partners = ref<PartnerOption[]>([]);
 const items = ref<ItemOption[]>([]);
 const warehouses = ref<WarehouseOption[]>([]);
+const documents = ref<BusinessDocument[]>([]);
+
+const historyFilters = reactive({
+  keyword: "",
+  partnerId: null as number | null,
+  dateRange: [] as string[]
+});
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    historyFilters.keyword.trim() ||
+      historyFilters.partnerId !== null ||
+      historyFilters.dateRange.length === 2
+  )
+);
+
+const visibleDocuments = computed(() => {
+  const sorted = [...documents.value].sort((left, right) => {
+    if (left.document_date !== right.document_date) {
+      return right.document_date.localeCompare(left.document_date);
+    }
+    return right.id - left.id;
+  });
+
+  const filtered = sorted.filter((row) => {
+    const keyword = historyFilters.keyword.trim().toLowerCase();
+
+    if (keyword) {
+      const matched = [row.document_no, row.partner_name, row.partner_code]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(keyword));
+      if (!matched) {
+        return false;
+      }
+    }
+
+    if (historyFilters.partnerId !== null && row.customer !== historyFilters.partnerId) {
+      return false;
+    }
+
+    if (historyFilters.dateRange.length === 2) {
+      const [start, end] = historyFilters.dateRange;
+      if (row.document_date < start || row.document_date > end) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  return hasActiveFilters.value ? filtered : sorted.slice(0, 5);
+});
 
 function newLine(lineNo: number): BusinessDocumentLine {
   return {
@@ -218,6 +329,14 @@ async function loadOptions() {
   warehouses.value = await fetchAll<WarehouseOption>("/warehouses/");
 }
 
+async function loadDocuments() {
+  if (props.documentType !== "finished_sale_out") {
+    return;
+  }
+  const rows = await fetchAll<BusinessDocument>("/business-documents/");
+  documents.value = rows.filter((row) => row.document_type === "finished_sale_out");
+}
+
 function onPartnerChange(value: number) {
   const partner = partners.value.find((row) => row.id === value);
   if (!partner) {
@@ -269,6 +388,16 @@ function removeLine(index: number) {
   });
 }
 
+function resetHistoryFilters() {
+  historyFilters.keyword = "";
+  historyFilters.partnerId = null;
+  historyFilters.dateRange = [];
+}
+
+function printDocument(id: number) {
+  router.push(`/documents/${id}/print`);
+}
+
 async function saveDocument() {
   if (!form.partner_id) {
     ElMessage.error(`请选择${partnerLabel.value}`);
@@ -309,6 +438,7 @@ async function saveDocument() {
     lines
   });
   ElMessage.success("已保存");
+  await loadDocuments();
 }
 
 watch(
@@ -323,9 +453,14 @@ watch(
     form.phone = "";
     form.address = "";
     form.lines = [newLine(1)];
+    resetHistoryFilters();
     await loadOptions();
+    await loadDocuments();
   }
 );
 
-onMounted(loadOptions);
+onMounted(async () => {
+  await loadOptions();
+  await loadDocuments();
+});
 </script>

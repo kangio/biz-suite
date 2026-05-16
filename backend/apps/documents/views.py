@@ -7,6 +7,6 @@ from .serializers import BusinessDocumentSerializer
 
 
 class BusinessDocumentViewSet(ModelViewSet):
-    queryset = BusinessDocument.objects.all()
+    queryset = BusinessDocument.objects.prefetch_related("lines").all()
     serializer_class = BusinessDocumentSerializer
     permission_classes = [AllowAny]

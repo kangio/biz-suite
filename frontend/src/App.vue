@@ -115,13 +115,7 @@ function closeSidebarOnMobile() {
 }
 
 const route = useRoute();
-const defaultOpeneds = [
-  "/master-data",
-  "/purchase",
-  "/sales",
-  "/payments",
-  "/reports"
-];
+const defaultOpeneds = ["/master-data", "/purchase", "/sales", "/payments", "/reports"];
 
 const activeMenu = computed(() => route.path);
 
