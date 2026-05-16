@@ -1,7 +1,7 @@
 [workspace]
-name = "jinxiaocun"
+name = "biz-suite"
 version = "0.1.0"
-description = "Web rebuild environment for the Excel-based inventory and receivables system."
+description = "BizSuite local business management web app."
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
 

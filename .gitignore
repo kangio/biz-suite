@@ -22,4 +22,4 @@ build/
 node_modules/
 *.tsbuildinfo
 old/
-exports_进销存管理_20260512_214038/
+exports_*/

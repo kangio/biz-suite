@@ -2,8 +2,8 @@
   <el-container class="app-shell">
     <el-aside class="sidebar" width="232px">
       <div class="brand">
-        <strong>进销存管理</strong>
-        <span>销售与应收对账</span>
+        <strong>BizSuite</strong>
+        <span>业务管理</span>
       </div>
       <el-menu
         :default-active="activeMenu"

@@ -81,14 +81,25 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 
-DATA_DIR = Path(os.getenv("JXC_DATA_DIR", ROOT_DIR / "data"))
-MEDIA_ROOT = Path(os.getenv("JXC_MEDIA_DIR", DATA_DIR / "media"))
-BACKUP_ROOT = Path(os.getenv("JXC_BACKUP_DIR", DATA_DIR / "backups"))
+DATA_DIR = Path(
+    os.getenv("BIZSUITE_DATA_DIR", os.getenv("JXC_DATA_DIR", ROOT_DIR / "data"))
+)
+MEDIA_ROOT = Path(
+    os.getenv("BIZSUITE_MEDIA_DIR", os.getenv("JXC_MEDIA_DIR", DATA_DIR / "media"))
+)
+BACKUP_ROOT = Path(
+    os.getenv("BIZSUITE_BACKUP_DIR", os.getenv("JXC_BACKUP_DIR", DATA_DIR / "backups"))
+)
 
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": Path(os.getenv("JXC_DB_PATH", DATA_DIR / "app.sqlite3")),
+        "NAME": Path(
+            os.getenv(
+                "BIZSUITE_DB_PATH",
+                os.getenv("JXC_DB_PATH", DATA_DIR / "app.sqlite3"),
+            )
+        ),
         "OPTIONS": {
             "transaction_mode": "IMMEDIATE",
         },
