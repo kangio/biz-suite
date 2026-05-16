@@ -4,17 +4,31 @@ import DashboardView from "./views/DashboardView.vue";
 import DocumentEntryView from "./views/DocumentEntryView.vue";
 import DocumentFormView from "./views/DocumentFormView.vue";
 import DocumentPrintView from "./views/DocumentPrintView.vue";
+import LoginView from "./views/LoginView.vue";
 import MasterDataView from "./views/MasterDataView.vue";
 import PaymentEntryView from "./views/PaymentEntryView.vue";
+import ProductionEntryView from "./views/ProductionEntryView.vue";
 import ReportQueryView from "./views/ReportQueryView.vue";
+import SettingsView from "./views/SettingsView.vue";
+import UserManagementView from "./views/UserManagementView.vue";
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      path: "/login",
+      name: "login",
+      component: LoginView
+    },
+    {
       path: "/",
       name: "dashboard",
       component: DashboardView
+    },
+    {
+      path: "/settings",
+      name: "settings",
+      component: SettingsView
     },
     {
       path: "/documents/new",
@@ -63,16 +77,31 @@ export const router = createRouter({
       props: { title: "员工管理", entityType: "employee" }
     },
     {
+      path: "/master-data/users",
+      name: "master-data-users",
+      component: UserManagementView
+    },
+    {
       path: "/purchase/raw-in",
       name: "purchase-raw-in",
       component: DocumentEntryView,
       props: { title: "原料进货", documentType: "raw_purchase_in" }
     },
     {
-      path: "/purchase/finished-in",
-      name: "purchase-finished-in",
+      path: "/purchase/payables",
+      name: "purchase-payables",
+      component: PaymentEntryView,
+      props: { title: "付款录入", paymentType: "pay" }
+    },
+    {
+      path: "/production/finished-in",
+      name: "production-finished-in",
       component: DocumentEntryView,
       props: { title: "成品入库", documentType: "finished_production_in" }
+    },
+    {
+      path: "/purchase/finished-in",
+      redirect: "/production/finished-in"
     },
     {
       path: "/sales/raw-consumption",
@@ -87,16 +116,28 @@ export const router = createRouter({
       props: { title: "成品销售", documentType: "finished_sale_out" }
     },
     {
-      path: "/payments/receipts",
-      name: "payments-receipts",
+      path: "/sales/receipts",
+      name: "sales-receipts",
       component: PaymentEntryView,
       props: { title: "收款录入", paymentType: "receive" }
     },
     {
+      path: "/payments/receipts",
+      redirect: "/sales/receipts"
+    },
+    {
       path: "/payments/payables",
-      name: "payments-payables",
-      component: PaymentEntryView,
-      props: { title: "付款录入", paymentType: "pay" }
+      redirect: "/purchase/payables"
+    },
+    {
+      path: "/sales/payables",
+      redirect: "/purchase/payables"
+    },
+    {
+      path: "/production/piecework",
+      name: "production-piecework",
+      component: ProductionEntryView,
+      props: { title: "生产录入" }
     },
     {
       path: "/reports/raw-materials",
@@ -130,3 +171,23 @@ export const router = createRouter({
     }
   ]
 });
+
+if (import.meta.env.PROD) {
+  router.beforeEach(async (to) => {
+    if (to.path === "/login") {
+      return true;
+    }
+
+    const response = await fetch("/api/auth/me/", {
+      credentials: "include"
+    });
+    if (response.ok) {
+      return true;
+    }
+
+    return {
+      path: "/login",
+      query: { redirect: to.fullPath }
+    };
+  });
+}

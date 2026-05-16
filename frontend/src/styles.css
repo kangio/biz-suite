@@ -59,9 +59,46 @@ body {
 }
 
 .topbar-actions {
+  align-items: center;
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.user-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  color: #1f2937;
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.user-menu-button:hover {
+  border-color: #1f4e79;
+}
+
+.user-avatar {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: #ffffff;
+  background: #1f4e79;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-footer {

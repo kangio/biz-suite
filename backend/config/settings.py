@@ -47,12 +47,13 @@ THIRD_PARTY_APPS = [
 ]
 
 LOCAL_APPS = [
-    "apps.accounts",
+    "apps.accounts.apps.AccountsConfig",
     "apps.partners",
     "apps.products",
     "apps.documents",
     "apps.inventory",
     "apps.finance",
+    "apps.production",
     "apps.imports",
     "apps.reports",
     "apps.system",
@@ -90,6 +91,8 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "config.wsgi.application"
+
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
 
 
 DATA_DIR = root_relative_path(
@@ -165,7 +168,7 @@ BIZSUITE_APP_VERSION = os.getenv("BIZSUITE_APP_VERSION", "0.1.0")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
+        "apps.accounts.authentication.CsrfExemptSessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",

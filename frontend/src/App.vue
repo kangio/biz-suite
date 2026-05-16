@@ -1,5 +1,7 @@
 <template>
-  <el-container class="app-shell">
+  <router-view v-if="isLoginRoute" />
+
+  <el-container v-else class="app-shell">
     <div
       v-if="isMobile && isSidebarOpen"
       class="sidebar-overlay"
@@ -30,24 +32,26 @@
           <el-menu-item index="/master-data/finished-goods">成品管理</el-menu-item>
           <el-menu-item index="/master-data/warehouses">仓库管理</el-menu-item>
           <el-menu-item index="/master-data/employees">员工管理</el-menu-item>
+          <el-menu-item index="/master-data/users">用户管理</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/purchase">
           <template #title>采购管理</template>
           <el-menu-item index="/purchase/raw-in">原料进货</el-menu-item>
-          <el-menu-item index="/purchase/finished-in">成品入库</el-menu-item>
+          <el-menu-item index="/purchase/payables">付款录入</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/sales">
           <template #title>销售管理</template>
           <el-menu-item index="/sales/raw-consumption">原料消耗</el-menu-item>
           <el-menu-item index="/sales/finished-sale">成品销售</el-menu-item>
+          <el-menu-item index="/sales/receipts">收款录入</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="/payments">
-          <template #title>收付管理</template>
-          <el-menu-item index="/payments/receipts">收款录入</el-menu-item>
-          <el-menu-item index="/payments/payables">付款录入</el-menu-item>
+        <el-sub-menu index="/production">
+          <template #title>生产管理</template>
+          <el-menu-item index="/production/piecework">员工计件工资</el-menu-item>
+          <el-menu-item index="/production/finished-in">成品入库</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/reports">
@@ -72,6 +76,25 @@
         <div class="topbar-actions">
           <el-button>导入</el-button>
           <el-button>备份</el-button>
+          <el-dropdown trigger="click" @command="handleUserCommand">
+            <button class="user-menu-button" type="button">
+              <span class="user-avatar">{{ userInitial }}</span>
+              <span class="user-name">{{ currentUser.username || "用户" }}</span>
+              <el-icon><ArrowDown /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="settings">
+                  <el-icon><Setting /></el-icon>
+                  设置
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon><SwitchButton /></el-icon>
+                  退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
       </el-header>
       <el-main>
@@ -87,15 +110,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { useRoute } from "vue-router";
-import { Menu } from "@element-plus/icons-vue";
+import { ArrowDown, Menu, Setting, SwitchButton } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 
 import { apiClient } from "./api/client";
-import type { AppConfig } from "./types";
+import type { AppConfig, CurrentUser } from "./types";
 
 const isSidebarOpen = ref(false);
 const isMobile = ref(false);
+const logoutLoading = ref(false);
+const route = useRoute();
+const router = useRouter();
 
 function syncViewportState() {
   isMobile.value = window.innerWidth <= 960;
@@ -114,10 +141,16 @@ function closeSidebarOnMobile() {
   }
 }
 
-const route = useRoute();
-const defaultOpeneds = ["/master-data", "/purchase", "/sales", "/payments", "/reports"];
-
+const isLoginRoute = computed(() => route.path === "/login");
+const defaultOpeneds = ["/master-data", "/purchase", "/sales", "/production", "/reports"];
 const activeMenu = computed(() => route.path);
+const userInitial = computed(() => currentUser.username.slice(0, 1).toUpperCase() || "U");
+
+const currentUser = reactive<CurrentUser>({
+  id: 0,
+  username: "",
+  is_staff: false
+});
 
 const appConfig = reactive<AppConfig>({
   app_name: "BizSuite",
@@ -125,6 +158,53 @@ const appConfig = reactive<AppConfig>({
   company_name: "未配置公司名称",
   version: "0.1.0"
 });
+
+async function loadCurrentUser() {
+  if (isLoginRoute.value) {
+    return;
+  }
+  try {
+    const response = await apiClient.get<CurrentUser>("/auth/me/");
+    Object.assign(currentUser, response.data);
+  } catch {
+    Object.assign(currentUser, { id: 0, username: "", is_staff: false });
+  }
+}
+
+async function logout() {
+  if (logoutLoading.value) {
+    return;
+  }
+
+  logoutLoading.value = true;
+  Object.assign(currentUser, { id: 0, username: "", is_staff: false });
+
+  try {
+    await apiClient.post("/auth/logout/");
+  } catch {
+    // Even if the server session is already invalid, the user intent is to leave the app shell.
+  } finally {
+    ElMessage.success("已退出登录");
+    await router.replace("/login");
+    logoutLoading.value = false;
+
+    if (window.location.pathname !== "/login") {
+      window.location.href = "/login";
+    }
+  }
+}
+
+async function handleUserCommand(command: string) {
+  if (command === "settings") {
+    await router.push("/settings");
+    return;
+  }
+  if (command === "logout") {
+    await logout();
+  }
+}
+
+watch(() => route.path, loadCurrentUser);
 
 onMounted(async () => {
   syncViewportState();
@@ -137,6 +217,7 @@ onMounted(async () => {
     // Keep local defaults so the shell remains usable if config loading fails.
   }
   document.title = `${appConfig.app_name} - ${appConfig.app_title}`;
+  await loadCurrentUser();
 });
 
 onBeforeUnmount(() => {

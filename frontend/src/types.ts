@@ -52,6 +52,22 @@ export interface PaymentRecord {
   remark: string;
 }
 
+export interface ProductionWageRecord {
+  id: number;
+  record_no: string;
+  work_date: string;
+  employee: number;
+  employee_code: string;
+  employee_name: string;
+  work_content: string;
+  piece_count: number;
+  unit_wage: string;
+  amount: string;
+  remark: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface PartnerOption {
   id: number;
   code: string;
@@ -98,4 +114,19 @@ export interface AppConfig {
   app_title: string;
   company_name: string;
   version: string;
+}
+
+export interface CurrentUser {
+  id: number;
+  username: string;
+  is_staff: boolean;
+}
+
+export interface UserAccount {
+  id: number;
+  username: string;
+  is_staff: boolean;
+  is_active: boolean;
+  date_joined: string;
+  last_login: string | null;
 }
