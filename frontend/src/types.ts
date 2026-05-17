@@ -134,6 +134,26 @@ export interface AppConfig {
   version: string;
 }
 
+export interface BackupRecord {
+  id: number;
+  backup_type: string;
+  backup_type_label: string;
+  status: string;
+  status_label: string;
+  file_path: string;
+  file_size: number;
+  operator: string;
+  error_message: string;
+  created_at: string;
+}
+
+export interface SystemStatus {
+  database: string;
+  service: string;
+  latest_backup: BackupRecord | null;
+  latest_success_backup: BackupRecord | null;
+}
+
 export interface CurrentUser {
   id: number;
   username: string;

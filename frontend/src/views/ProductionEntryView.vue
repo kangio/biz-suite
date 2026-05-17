@@ -2,7 +2,7 @@
   <section class="page-header">
     <div>
       <h1>{{ title }}</h1>
-      <p>保存后自动生成单号，记录员工计件工资。</p>
+      <p>保存后自动生成单号，记录计件工资。</p>
     </div>
     <el-button type="primary" @click="saveRecord">保存</el-button>
   </section>

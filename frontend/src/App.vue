@@ -22,10 +22,14 @@
         router
         @select="closeSidebarOnMobile"
       >
-        <el-menu-item index="/">工作台</el-menu-item>
+        <el-menu-item index="/">
+          <span class="primary-menu-title">工作台</span>
+        </el-menu-item>
 
         <el-sub-menu index="/master-data">
-          <template #title>基础信息</template>
+          <template #title>
+            <span class="primary-menu-title">基础信息</span>
+          </template>
           <el-menu-item index="/master-data/customers">客户管理</el-menu-item>
           <el-menu-item index="/master-data/suppliers">供应商管理</el-menu-item>
           <el-menu-item index="/master-data/raw-materials">原料管理</el-menu-item>
@@ -36,13 +40,17 @@
         </el-sub-menu>
 
         <el-sub-menu index="/purchase">
-          <template #title>采购管理</template>
+          <template #title>
+            <span class="primary-menu-title">采购管理</span>
+          </template>
           <el-menu-item index="/purchase/raw-in">原料进货</el-menu-item>
           <el-menu-item index="/purchase/payables">付款录入</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/sales">
-          <template #title>销售管理</template>
+          <template #title>
+            <span class="primary-menu-title">销售管理</span>
+          </template>
           <el-menu-item index="/sales/raw-consumption">原料消耗</el-menu-item>
           <el-menu-item index="/sales/finished-sale">成品销售</el-menu-item>
           <el-menu-item index="/sales/invoices">开票管理</el-menu-item>
@@ -50,13 +58,17 @@
         </el-sub-menu>
 
         <el-sub-menu index="/production">
-          <template #title>生产管理</template>
-          <el-menu-item index="/production/piecework">员工计件工资</el-menu-item>
+          <template #title>
+            <span class="primary-menu-title">生产管理</span>
+          </template>
+          <el-menu-item index="/production/piecework">计件工资</el-menu-item>
           <el-menu-item index="/production/finished-in">成品入库</el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="/reports">
-          <template #title>报表管理</template>
+          <template #title>
+            <span class="primary-menu-title">报表管理</span>
+          </template>
           <el-menu-item index="/reports/raw-materials">原料报表</el-menu-item>
           <el-menu-item index="/reports/finished-goods">成品报表</el-menu-item>
           <el-menu-item index="/reports/item-ledger">单品台账</el-menu-item>
@@ -73,10 +85,17 @@
             <el-icon><Menu /></el-icon>
           </el-button>
         </div>
-        <el-input class="global-search" placeholder="搜索客户、单号、商品编码" />
+        <div class="topbar-context">
+          <strong>{{ appConfig.company_name }}</strong>
+          <span>{{ currentSection }}</span>
+          <span>{{ currentDateLabel }}</span>
+          <span class="status-pill">本地数据库</span>
+          <span class="status-pill">本机服务</span>
+          <span class="status-pill" :class="backupStatusClass">{{ backupStatusLabel }}</span>
+        </div>
         <div class="topbar-actions">
           <el-button>导入</el-button>
-          <el-button>备份</el-button>
+          <el-button :loading="backupLoading" @click="createBackup">备份</el-button>
           <el-dropdown trigger="click" @command="handleUserCommand">
             <button class="user-menu-button" type="button">
               <span class="user-avatar">{{ userInitial }}</span>
@@ -112,16 +131,20 @@
 
 <script setup lang="ts">
 import { ArrowDown, Menu, Setting, SwitchButton } from "@element-plus/icons-vue";
+import axios from "axios";
 import { ElMessage } from "element-plus";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiClient } from "./api/client";
-import type { AppConfig, CurrentUser } from "./types";
+import type { AppConfig, CurrentUser, SystemStatus } from "./types";
 
 const isSidebarOpen = ref(false);
 const isMobile = ref(false);
 const logoutLoading = ref(false);
+const backupLoading = ref(false);
+const now = ref(new Date());
+let clockTimer: number | undefined;
 const route = useRoute();
 const router = useRouter();
 
@@ -146,6 +169,67 @@ const isLoginRoute = computed(() => route.path === "/login");
 const defaultOpeneds = ["/master-data", "/purchase", "/sales", "/production", "/reports"];
 const activeMenu = computed(() => route.path);
 const userInitial = computed(() => currentUser.username.slice(0, 1).toUpperCase() || "U");
+const routeSections: Record<string, string> = {
+  "/": "工作台",
+  "/settings": "系统设置",
+  "/documents/new": "业务单据",
+  "/master-data/customers": "基础信息",
+  "/master-data/suppliers": "基础信息",
+  "/master-data/raw-materials": "基础信息",
+  "/master-data/finished-goods": "基础信息",
+  "/master-data/warehouses": "基础信息",
+  "/master-data/employees": "基础信息",
+  "/master-data/users": "基础信息",
+  "/purchase/raw-in": "采购管理",
+  "/purchase/payables": "采购管理",
+  "/sales/raw-consumption": "销售管理",
+  "/sales/finished-sale": "销售管理",
+  "/sales/invoices": "销售管理",
+  "/sales/receipts": "销售管理",
+  "/production/piecework": "生产管理",
+  "/production/finished-in": "生产管理",
+  "/reports/raw-materials": "报表管理",
+  "/reports/finished-goods": "报表管理",
+  "/reports/item-ledger": "报表管理",
+  "/reports/supplier-reconciliation": "报表管理",
+  "/reports/customer-reconciliation": "报表管理"
+};
+const currentSection = computed(() => {
+  if (route.path.startsWith("/documents/") && route.path.endsWith("/print")) {
+    return "业务单据";
+  }
+  return routeSections[route.path] || "业务处理";
+});
+const currentDateLabel = computed(() =>
+  new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  }).format(now.value)
+);
+const backupStatusLabel = computed(() => {
+  const latestBackup = systemStatus.latest_backup;
+  const latestSuccessBackup = systemStatus.latest_success_backup;
+
+  if (!latestBackup) {
+    return "最近备份：暂无";
+  }
+  if (latestBackup.status === "failed") {
+    return "备份异常";
+  }
+  if (!latestSuccessBackup) {
+    return "最近备份：暂无";
+  }
+
+  return `最近备份：${formatBackupTime(latestSuccessBackup.created_at)}`;
+});
+const backupStatusClass = computed(() => ({
+  "status-pill-warning": systemStatus.latest_backup?.status === "failed"
+}));
 
 const currentUser = reactive<CurrentUser>({
   id: 0,
@@ -160,6 +244,26 @@ const appConfig = reactive<AppConfig>({
   version: "0.1.0"
 });
 
+const systemStatus = reactive<SystemStatus>({
+  database: "sqlite",
+  service: "local",
+  latest_backup: null,
+  latest_success_backup: null
+});
+
+function formatBackupTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "未知";
+  }
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
 async function loadCurrentUser() {
   if (isLoginRoute.value) {
     return;
@@ -169,6 +273,41 @@ async function loadCurrentUser() {
     Object.assign(currentUser, response.data);
   } catch {
     Object.assign(currentUser, { id: 0, username: "", is_staff: false });
+  }
+}
+
+async function loadSystemStatus() {
+  try {
+    const response = await apiClient.get<SystemStatus>("/system/status/");
+    Object.assign(systemStatus, response.data);
+  } catch {
+    Object.assign(systemStatus, {
+      database: "sqlite",
+      service: "local",
+      latest_backup: null,
+      latest_success_backup: null
+    });
+  }
+}
+
+async function createBackup() {
+  if (backupLoading.value) {
+    return;
+  }
+  backupLoading.value = true;
+  try {
+    await apiClient.post("/system/backups/");
+    ElMessage.success("备份已完成");
+    await loadSystemStatus();
+  } catch (error) {
+    await loadSystemStatus();
+    const detail =
+      axios.isAxiosError<{ detail?: string }>(error) && error.response?.data.detail
+        ? error.response.data.detail
+        : "备份失败，请查看系统状态或后台日志";
+    ElMessage.error(detail);
+  } finally {
+    backupLoading.value = false;
   }
 }
 
@@ -210,6 +349,9 @@ watch(() => route.path, loadCurrentUser);
 onMounted(async () => {
   syncViewportState();
   window.addEventListener("resize", syncViewportState);
+  clockTimer = window.setInterval(() => {
+    now.value = new Date();
+  }, 1000);
 
   try {
     const response = await apiClient.get<AppConfig>("/system/app-config/");
@@ -218,10 +360,14 @@ onMounted(async () => {
     // Keep local defaults so the shell remains usable if config loading fails.
   }
   document.title = `${appConfig.app_name} - ${appConfig.app_title}`;
+  await loadSystemStatus();
   await loadCurrentUser();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("resize", syncViewportState);
+  if (clockTimer) {
+    window.clearInterval(clockTimer);
+  }
 });
 </script>
