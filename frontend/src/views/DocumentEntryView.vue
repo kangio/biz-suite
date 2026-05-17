@@ -2,11 +2,20 @@
   <section class="page-header">
     <div>
       <h1>{{ title }}</h1>
+      <p v-if="editingDocumentId">正在编辑：{{ form.document_no }}</p>
     </div>
-    <el-button type="primary" @click="saveDocument">保存</el-button>
+    <div class="topbar-actions">
+      <el-button v-if="editingDocumentId" @click="resetForm">取消编辑</el-button>
+      <el-button type="primary" @click="saveDocument">
+        {{ editingDocumentId ? "保存修改" : "保存" }}
+      </el-button>
+    </div>
   </section>
 
   <section class="work-panel">
+    <div class="panel-title">
+      <h2>{{ editingDocumentId ? "编辑单据" : "新建单据" }}</h2>
+    </div>
     <el-form :model="form" label-width="96px" class="document-form">
       <div class="form-grid">
         <el-form-item label="单号">
@@ -48,6 +57,26 @@
         </el-form-item>
         <el-form-item label="运输方式">
           <el-input v-model="form.shipping_method" />
+        </el-form-item>
+        <el-form-item v-if="props.documentType === 'finished_sale_out'" label="送货人">
+          <el-select v-model="form.delivery_person" clearable filterable placeholder="请选择员工">
+            <el-option
+              v-for="employee in employees"
+              :key="employee.id"
+              :label="employee.name"
+              :value="employee.name"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="props.documentType === 'finished_sale_out'" label="经手人">
+          <el-select v-model="form.handler" clearable filterable placeholder="请选择员工">
+            <el-option
+              v-for="employee in employees"
+              :key="employee.id"
+              :label="employee.name"
+              :value="employee.name"
+            />
+          </el-select>
         </el-form-item>
       </div>
 
@@ -127,7 +156,7 @@
 
   <section v-if="props.documentType === 'finished_sale_out'" class="work-panel document-history-panel">
     <div class="panel-title">
-      <h2>成品销售单据</h2>
+      <h2>历史单据管理</h2>
       <span class="document-query-count">
         {{ hasActiveFilters ? "筛选结果" : "最近 5 条" }} · 共 {{ visibleDocuments.length }} 条
       </span>
@@ -173,9 +202,11 @@
       <el-table-column prop="document_no" label="单号" width="180" />
       <el-table-column prop="partner_name" label="客户" min-width="180" />
       <el-table-column prop="total_amount" label="金额" width="140" align="right" />
-      <el-table-column label="操作" width="120" fixed="right">
+      <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
+          <el-button link type="primary" @click="editDocument(row)">编辑</el-button>
           <el-button link type="primary" @click="printDocument(row.id)">打印</el-button>
+          <el-button link type="danger" @click="deleteDocument(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -183,7 +214,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
@@ -191,6 +222,7 @@ import { apiClient } from "../api/client";
 import type {
   BusinessDocument,
   BusinessDocumentLine,
+  EmployeeOption,
   ItemOption,
   PartnerOption,
   WarehouseOption
@@ -219,7 +251,9 @@ const itemType = computed(() =>
 const partners = ref<PartnerOption[]>([]);
 const items = ref<ItemOption[]>([]);
 const warehouses = ref<WarehouseOption[]>([]);
+const employees = ref<EmployeeOption[]>([]);
 const documents = ref<BusinessDocument[]>([]);
+const editingDocumentId = ref<number | null>(null);
 
 const historyFilters = reactive({
   keyword: "",
@@ -301,6 +335,8 @@ const form = reactive({
   phone: "",
   address: "",
   shipping_method: "",
+  delivery_person: "",
+  handler: "",
   status: "confirmed",
   remark: "",
   lines: [newLine(1)]
@@ -327,6 +363,7 @@ async function loadOptions() {
   const allItems = await fetchAll<ItemOption>("/items/");
   items.value = allItems.filter((item) => item.item_type === itemType.value);
   warehouses.value = await fetchAll<WarehouseOption>("/warehouses/");
+  employees.value = await fetchAll<EmployeeOption>("/employees/");
 }
 
 async function loadDocuments() {
@@ -394,8 +431,100 @@ function resetHistoryFilters() {
   historyFilters.dateRange = [];
 }
 
+function resetForm() {
+  editingDocumentId.value = null;
+  form.document_no = `${props.title}-${Date.now()}`;
+  form.document_type = props.documentType;
+  form.document_date = today;
+  form.partner_id = null;
+  form.partner_code = "";
+  form.partner_name = "";
+  form.contact_name = "";
+  form.phone = "";
+  form.address = "";
+  form.shipping_method = "";
+  form.delivery_person = "";
+  form.handler = "";
+  form.status = "confirmed";
+  form.remark = "";
+  form.lines = [newLine(1)];
+}
+
+function editDocument(row: BusinessDocument) {
+  editingDocumentId.value = row.id;
+  form.document_no = row.document_no;
+  form.document_type = row.document_type;
+  form.document_date = row.document_date;
+  form.partner_id = partnerKind.value === "customer" ? row.customer ?? null : row.supplier ?? null;
+  form.partner_code = row.partner_code;
+  form.partner_name = row.partner_name;
+  form.contact_name = row.contact_name;
+  form.phone = row.phone;
+  form.address = row.address;
+  form.shipping_method = row.shipping_method;
+  form.delivery_person = row.delivery_person;
+  form.handler = row.handler;
+  form.status = row.status;
+  form.remark = row.remark;
+  form.lines = (row.lines && row.lines.length > 0 ? row.lines : [newLine(1)]).map(
+    (line, index) => ({
+      line_no: index + 1,
+      warehouse: line.warehouse,
+      business_type: line.business_type,
+      item: line.item ?? null,
+      item_code: line.item_code,
+      item_name: line.item_name,
+      spec: line.spec,
+      unit: line.unit,
+      unit_price: Number(line.unit_price || 0),
+      quantity: Number(line.quantity || 0),
+      discount_rate: Number(line.discount_rate || 1),
+      amount: Number(line.amount || 0),
+      remark: line.remark
+    })
+  );
+}
+
 function printDocument(id: number) {
   router.push(`/documents/${id}/print`);
+}
+
+function documentPayload() {
+  const lines = form.lines.map((line) => ({
+    line_no: line.line_no,
+    warehouse: line.warehouse,
+    business_type: line.business_type,
+    item: line.item,
+    item_code: line.item_code,
+    item_name: line.item_name,
+    spec: line.spec,
+    unit: line.unit,
+    unit_price: line.unit_price,
+    quantity: line.quantity,
+    discount_rate: line.discount_rate,
+    amount: lineAmount(line),
+    remark: line.remark
+  }));
+
+  return {
+    document_no: form.document_no,
+    document_type: form.document_type,
+    document_date: form.document_date,
+    customer: partnerKind.value === "customer" ? form.partner_id : null,
+    supplier: partnerKind.value === "supplier" ? form.partner_id : null,
+    partner_code: form.partner_code,
+    partner_name: form.partner_name,
+    contact_name: form.contact_name,
+    phone: form.phone,
+    address: form.address,
+    shipping_method: form.shipping_method,
+    delivery_person: form.delivery_person,
+    handler: form.handler,
+    total_amount: totalAmount.value,
+    status: "confirmed",
+    remark: form.remark,
+    lines
+  };
 }
 
 async function saveDocument() {
@@ -416,43 +545,53 @@ async function saveDocument() {
     }
   }
 
-  const lines = form.lines.map((line) => ({
-    ...line,
-    amount: lineAmount(line)
-  }));
-  await apiClient.post("/business-documents/", {
-    document_no: form.document_no,
-    document_type: form.document_type,
-    document_date: form.document_date,
-    customer: partnerKind.value === "customer" ? form.partner_id : null,
-    supplier: partnerKind.value === "supplier" ? form.partner_id : null,
-    partner_code: form.partner_code,
-    partner_name: form.partner_name,
-    contact_name: form.contact_name,
-    phone: form.phone,
-    address: form.address,
-    shipping_method: form.shipping_method,
-    total_amount: totalAmount.value,
-    status: "confirmed",
-    remark: form.remark,
-    lines
-  });
-  ElMessage.success("已保存");
+  if (editingDocumentId.value) {
+    try {
+      await apiClient.put(`/business-documents/${editingDocumentId.value}/`, documentPayload());
+      ElMessage.success("已保存修改");
+      resetForm();
+    } catch (error: any) {
+      ElMessage.error(error.response?.data?.detail || "保存修改失败");
+      return;
+    }
+  } else {
+    try {
+      await apiClient.post("/business-documents/", documentPayload());
+      ElMessage.success("已保存");
+    } catch (error: any) {
+      ElMessage.error(error.response?.data?.detail || "保存失败");
+      return;
+    }
+  }
+  await loadDocuments();
+}
+
+async function deleteDocument(row: BusinessDocument) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除单据 ${row.document_no}？删除后该单据明细也会一起删除。`,
+      "删除确认",
+      {
+        confirmButtonText: "删除",
+        cancelButtonText: "取消",
+        type: "warning"
+      }
+    );
+  } catch {
+    return;
+  }
+  await apiClient.delete(`/business-documents/${row.id}/`);
+  if (editingDocumentId.value === row.id) {
+    resetForm();
+  }
+  ElMessage.success("已删除");
   await loadDocuments();
 }
 
 watch(
   () => props.documentType,
   async () => {
-    form.document_type = props.documentType;
-    form.document_no = `${props.title}-${Date.now()}`;
-    form.partner_id = null;
-    form.partner_code = "";
-    form.partner_name = "";
-    form.contact_name = "";
-    form.phone = "";
-    form.address = "";
-    form.lines = [newLine(1)];
+    resetForm();
     resetHistoryFilters();
     await loadOptions();
     await loadDocuments();

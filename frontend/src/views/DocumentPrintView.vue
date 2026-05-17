@@ -57,8 +57,8 @@
             <span class="meta-value">{{ businessDocument.phone || " " }}</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label"> </span>
-            <span class="meta-value"> </span>
+            <span class="meta-label">送货人：</span>
+            <span class="meta-value">{{ businessDocument.delivery_person || " " }}</span>
           </div>
         </div>
         <div class="meta-row meta-row-address">
@@ -119,21 +119,17 @@
       </section>
 
       <section class="document-print-footer">
-        <div class="footer-row">
-          <div class="footer-cell footer-cell-title">销售单位</div>
-          <div class="footer-cell footer-cell-fill"></div>
-        </div>
-        <div class="footer-row">
+        <div class="footer-row footer-row-note">
           <div class="footer-cell footer-cell-note">
             感谢惠顾！请自签收之日起 _____ 天内结算。
           </div>
-          <div class="footer-cell footer-cell-empty"></div>
         </div>
         <div class="footer-row footer-row-sign">
           <div class="footer-cell footer-cell-sign">收货人：</div>
-          <div class="footer-cell footer-cell-sign">制单人：</div>
-          <div class="footer-cell footer-cell-sign">审核：</div>
-          <div class="footer-cell footer-cell-sign">发货人：</div>
+          <div class="footer-cell footer-cell-sign">签收日期：</div>
+          <div class="footer-cell footer-cell-sign">
+            经手人：{{ businessDocument.handler || "" }}
+          </div>
         </div>
       </section>
     </article>

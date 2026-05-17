@@ -17,6 +17,8 @@ class DocumentNumberingTests(TestCase):
                 "document_type": "finished_sale_out",
                 "document_date": date.today().isoformat(),
                 "customer": customer.id,
+                "delivery_person": "张三",
+                "handler": "李四",
                 "total_amount": "100.00",
             },
             content_type="application/json",
@@ -27,3 +29,6 @@ class DocumentNumberingTests(TestCase):
         self.assertTrue(
             BusinessDocument.objects.filter(document_no="DJ000001").exists()
         )
+        document = BusinessDocument.objects.get(document_no="DJ000001")
+        self.assertEqual(document.delivery_person, "张三")
+        self.assertEqual(document.handler, "李四")

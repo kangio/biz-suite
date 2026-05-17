@@ -12,6 +12,8 @@ export interface BusinessDocument {
   phone: string;
   address: string;
   shipping_method: string;
+  delivery_person: string;
+  handler: string;
   total_amount: string;
   status: string;
   status_label: string;
@@ -49,6 +51,22 @@ export interface PaymentRecord {
   amount: string;
   account: string;
   payment_method: string;
+  remark: string;
+}
+
+export interface InvoiceRecord {
+  id: number;
+  invoice_no: string;
+  invoice_date: string;
+  customer?: number | null;
+  business_document?: number | null;
+  business_document_no?: string;
+  partner_code: string;
+  partner_name: string;
+  invoice_type: string;
+  amount: string;
+  status: string;
+  status_label: string;
   remark: string;
 }
 

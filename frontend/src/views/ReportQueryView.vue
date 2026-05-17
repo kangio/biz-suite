@@ -36,7 +36,7 @@
         />
       </el-form-item>
       <el-form-item>
-        <el-button type="primary">查询</el-button>
+        <el-button type="primary" @click="loadReconciliation">查询</el-button>
         <el-button @click="resetFilters">重置</el-button>
       </el-form-item>
     </el-form>
@@ -66,19 +66,115 @@
     </el-form>
   </section>
 
-  <section class="work-panel print-area">
+  <section class="work-panel print-area report-print-area">
     <div class="report-print-title">
       <div class="report-print-title-main">{{ reportTitleName }}</div>
       <div v-if="reportTitleRange" class="report-print-title-range">{{ reportTitleRange }}</div>
     </div>
-    <el-table :data="rows" border empty-text="暂无数据">
-      <el-table-column prop="date" label="日期" width="120" />
-      <el-table-column prop="document_no" label="单号" width="180" />
-      <el-table-column prop="summary" label="摘要" min-width="200" />
-      <el-table-column prop="debit" label="借方" width="120" align="right" />
-      <el-table-column prop="credit" label="贷方" width="120" align="right" />
-      <el-table-column prop="balance" label="余额" width="120" align="right" />
+    <div v-if="isReconciliation" class="reconciliation-summary no-print">
+      <div>
+        <span>期初欠款</span>
+        <strong>{{ summary.opening_balance }}</strong>
+      </div>
+      <div>
+        <span>本期销售</span>
+        <strong>{{ summary.period_sales }}</strong>
+      </div>
+      <div>
+        <span>本期开票</span>
+        <strong>{{ summary.period_invoice }}</strong>
+      </div>
+      <div>
+        <span>本期收款</span>
+        <strong>{{ summary.period_receipt }}</strong>
+      </div>
+      <div>
+        <span>期末欠款</span>
+        <strong>{{ summary.ending_balance }}</strong>
+      </div>
+    </div>
+    <el-table
+      class="reconciliation-print-table"
+      :data="rows"
+      border
+      empty-text="暂无数据"
+      :header-cell-style="centerHeader"
+    >
+      <el-table-column prop="date" label="日期" width="120" header-align="center" />
+      <el-table-column prop="business_type" label="业务类型" width="100" header-align="center" />
+      <el-table-column prop="document_no" label="单号" width="170" header-align="center" />
+      <el-table-column prop="item_name" label="品名" min-width="160" header-align="center" />
+      <el-table-column prop="spec" label="规格" min-width="130" header-align="center" />
+      <el-table-column prop="unit" label="单位" width="80" header-align="center" />
+      <el-table-column label="借方" align="center" header-align="center">
+        <el-table-column prop="debit_quantity" label="数量" width="100" align="right" header-align="center" />
+        <el-table-column prop="debit_unit_price" label="单价" width="110" align="right" header-align="center" />
+        <el-table-column prop="debit_amount" label="金额" width="120" align="right" header-align="center" />
+      </el-table-column>
+      <el-table-column prop="invoice_amount" label="开票金额" width="120" align="right" header-align="center" />
+      <el-table-column prop="credit_amount" label="贷方" width="120" align="right" header-align="center" />
+      <el-table-column prop="direction" label="方向" width="80" header-align="center" />
+      <el-table-column prop="balance" label="余额" width="120" align="right" header-align="center" />
+      <el-table-column prop="remark" label="备注" min-width="160" header-align="center" />
     </el-table>
+
+    <table v-if="isReconciliation" class="reconciliation-print-native">
+      <colgroup>
+        <col class="rp-date" />
+        <col class="rp-type" />
+        <col class="rp-no" />
+        <col class="rp-item" />
+        <col class="rp-spec" />
+        <col class="rp-unit" />
+        <col class="rp-qty" />
+        <col class="rp-price" />
+        <col class="rp-money" />
+        <col class="rp-money" />
+        <col class="rp-money" />
+        <col class="rp-dir" />
+        <col class="rp-money" />
+        <col class="rp-remark" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th rowspan="2">日期</th>
+          <th rowspan="2">业务类型</th>
+          <th rowspan="2">单号</th>
+          <th rowspan="2">品名</th>
+          <th rowspan="2">规格</th>
+          <th rowspan="2">单位</th>
+          <th colspan="3">借方</th>
+          <th rowspan="2">开票金额</th>
+          <th rowspan="2">贷方</th>
+          <th rowspan="2">方向</th>
+          <th rowspan="2">余额</th>
+          <th rowspan="2">备注</th>
+        </tr>
+        <tr>
+          <th>数量</th>
+          <th>单价</th>
+          <th>金额</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="(row, index) in rows" :key="index">
+          <td>{{ row.date }}</td>
+          <td>{{ row.business_type }}</td>
+          <td>{{ row.document_no }}</td>
+          <td>{{ row.item_name }}</td>
+          <td>{{ row.spec }}</td>
+          <td>{{ row.unit }}</td>
+          <td class="text-right">{{ row.debit_quantity }}</td>
+          <td class="text-right">{{ row.debit_unit_price }}</td>
+          <td class="text-right">{{ row.debit_amount }}</td>
+          <td class="text-right">{{ row.invoice_amount }}</td>
+          <td class="text-right">{{ row.credit_amount }}</td>
+          <td>{{ row.direction }}</td>
+          <td class="text-right">{{ row.balance }}</td>
+          <td>{{ row.remark }}</td>
+        </tr>
+      </tbody>
+    </table>
   </section>
 </template>
 
@@ -114,16 +210,41 @@ const filters = reactive({
 });
 
 const partnerOptions = ref<PartnerOption[]>([]);
-const rows = [
-  {
-    date: "2026-05-13",
-    document_no: "YB-001",
-    summary: "期初余额",
-    debit: "0.00",
-    credit: "0.00",
-    balance: "0.00"
-  }
-];
+const rows = ref<ReconciliationRow[]>([]);
+
+const centerHeader = {
+  textAlign: "center"
+};
+
+const summary = reactive({
+  opening_balance: "0.00",
+  period_sales: "0.00",
+  period_invoice: "0.00",
+  period_receipt: "0.00",
+  ending_balance: "0.00"
+});
+
+interface ReconciliationRow {
+  date: string;
+  business_type: string;
+  document_no: string;
+  item_name: string;
+  spec: string;
+  unit: string;
+  debit_quantity: string;
+  debit_unit_price: string;
+  debit_amount: string;
+  invoice_amount: string;
+  credit_amount: string;
+  direction: string;
+  balance: string;
+  remark: string;
+}
+
+interface ReconciliationResponse {
+  summary: typeof summary;
+  rows: ReconciliationRow[];
+}
 
 const previousTitle = document.title;
 
@@ -186,11 +307,49 @@ async function loadPartners() {
   }
 }
 
+async function loadReconciliation() {
+  if (props.partnerType !== "customer") {
+    rows.value = [];
+    ElMessage.warning("当前先支持客户对账数据读取");
+    return;
+  }
+
+  const params = new URLSearchParams();
+  if (filters.partnerId) {
+    params.set("customer_id", String(filters.partnerId));
+  }
+  const [startDate, endDate] = filters.dateRange;
+  if (startDate) {
+    params.set("start_date", startDate);
+  }
+  if (endDate) {
+    params.set("end_date", endDate);
+  }
+
+  try {
+    const response = await apiClient.get<ReconciliationResponse>(
+      `/reports/customer-reconciliation/?${params.toString()}`
+    );
+    Object.assign(summary, response.data.summary);
+    rows.value = response.data.rows;
+  } catch {
+    ElMessage.error("读取客户对账数据失败");
+  }
+}
+
 function resetFilters() {
   filters.dateRange = [];
   filters.code = "";
   filters.name = "";
   filters.partnerId = "";
+  rows.value = [];
+  Object.assign(summary, {
+    opening_balance: "0.00",
+    period_sales: "0.00",
+    period_invoice: "0.00",
+    period_receipt: "0.00",
+    ending_balance: "0.00"
+  });
 }
 
 function printPage() {
@@ -207,6 +366,9 @@ watch(
 
 onMounted(() => {
   void loadPartners();
+  if (props.partnerType === "customer") {
+    void loadReconciliation();
+  }
 });
 
 onBeforeUnmount(() => {

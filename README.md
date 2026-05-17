@@ -143,3 +143,44 @@ pixi run python backend/manage.py collectstatic --noinput
 - 导入迁移脚本应保留来源信息，例如 `__source_file`、`__sheet_name`、`__source_row`。
 - 金额、收款、开票、作废、恢复、批量导入等操作要保留可追溯记录。
 - 不把密码、密钥、数据库连接串、域名配置写入仓库。
+
+## 业务数据表
+
+当前 SQLite 数据库位于 `data/app.sqlite3`。除 Django 自带的用户、权限、会话、迁移等系统表外，当前业务表如下：
+
+| 表名 | 用途 |
+| --- | --- |
+| `partners_customer` | 客户主数据。保存客户编码、名称、联系人、电话、地址、期初应收、备注和导入来源信息。 |
+| `partners_supplier` | 供应商主数据。保存供应商编码、名称、联系人、电话、地址、期初余额、备注和导入来源信息。 |
+| `products_item` | 商品/物料主数据。保存货品编码、名称、规格、单位、类型、售价、进价、分类、库存数量和期初数量/金额。 |
+| `documents_businessdocument` | 业务单据主表。保存单号、单据类型、日期、客户/供应商、经手人、送货人、总金额、状态、备注和导入来源信息。 |
+| `documents_businessdocumentline` | 业务单据明细表。保存单据行号、仓库、业务类型、货品、数量、单价、折扣、金额和来源行号。 |
+| `finance_invoicerecord` | 开票记录。保存发票号、开票日期、客户、关联业务单据、开票类型、金额、状态和备注。 |
+| `finance_paymentrecord` | 收付款记录。保存收付款单号、收付款类型、日期、往来单位、金额、账户、方式和备注。 |
+| `inventory_warehouse` | 仓库主数据。保存仓库编码、名称、联系人、电话、地址、备注和导入来源信息。 |
+| `inventory_employee` | 员工主数据。保存员工编码、姓名、电话、岗位、部门、备注和导入来源信息。 |
+| `production_productionwagerecord` | 生产工资记录。保存工资记录号、日期、员工、工作内容、件数、单价、金额和备注。 |
+
+业务表关系：
+
+```text
+partners_customer 1 ──< documents_businessdocument
+partners_supplier 1 ──< documents_businessdocument
+
+documents_businessdocument 1 ──< documents_businessdocumentline
+products_item 1 ──< documents_businessdocumentline
+
+partners_customer 1 ──< finance_invoicerecord
+documents_businessdocument 1 ──< finance_invoicerecord
+
+partners_customer 1 ──< finance_paymentrecord
+partners_supplier 1 ──< finance_paymentrecord
+
+inventory_employee 1 ──< production_productionwagerecord
+```
+
+符号说明：
+
+- `1 ──<` 表示一对多。
+- 部分外键允许为空，例如业务单据可按单据类型关联客户或供应商，开票记录和收付款记录也保留了往来单位编码/名称快照。
+- 单据明细同时保留 `item_code`、`item_name` 等快照字段，即使 `products_item` 后续资料变化，历史明细仍可追溯。

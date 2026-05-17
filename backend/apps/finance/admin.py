@@ -1,7 +1,7 @@
 
 from django.contrib import admin
 
-from .models import PaymentRecord
+from .models import InvoiceRecord, PaymentRecord
 
 
 @admin.register(PaymentRecord)
@@ -17,3 +17,17 @@ class PaymentRecordAdmin(admin.ModelAdmin):
     ]
     list_filter = ["payment_type", "payment_date", "payment_method"]
     search_fields = ["payment_no", "partner_code", "partner_name"]
+
+
+@admin.register(InvoiceRecord)
+class InvoiceRecordAdmin(admin.ModelAdmin):
+    list_display = [
+        "invoice_no",
+        "invoice_date",
+        "partner_name",
+        "business_document",
+        "amount",
+        "status",
+    ]
+    list_filter = ["status", "invoice_date"]
+    search_fields = ["invoice_no", "partner_code", "partner_name"]

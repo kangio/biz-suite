@@ -45,6 +45,7 @@
           <template #title>销售管理</template>
           <el-menu-item index="/sales/raw-consumption">原料消耗</el-menu-item>
           <el-menu-item index="/sales/finished-sale">成品销售</el-menu-item>
+          <el-menu-item index="/sales/invoices">开票管理</el-menu-item>
           <el-menu-item index="/sales/receipts">收款录入</el-menu-item>
         </el-sub-menu>
 

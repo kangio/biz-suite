@@ -52,6 +52,8 @@ class BusinessDocumentSerializer(serializers.ModelSerializer):
             "phone",
             "address",
             "shipping_method",
+            "delivery_person",
+            "handler",
             "total_amount",
             "status",
             "status_label",
@@ -67,6 +69,9 @@ class BusinessDocumentSerializer(serializers.ModelSerializer):
         extra_kwargs = {"document_no": {"required": False}}
 
     def validate(self, attrs):
+        attrs["delivery_person"] = attrs.get("delivery_person") or ""
+        attrs["handler"] = attrs.get("handler") or ""
+
         document_type = attrs.get("document_type")
         if self.instance and document_type is None:
             document_type = self.instance.document_type

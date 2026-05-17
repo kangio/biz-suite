@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.system.numbering import next_sequential_code
 
-from .models import PaymentRecord
+from .models import InvoiceRecord, PaymentRecord
 
 
 class PaymentRecordSerializer(serializers.ModelSerializer):
@@ -76,5 +76,60 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
                 width=6,
                 filter_kwargs={"payment_type": validated_data["payment_type"]},
                 field_name="payment_no",
+            )
+        return super().create(validated_data)
+
+
+class InvoiceRecordSerializer(serializers.ModelSerializer):
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    business_document_no = serializers.CharField(
+        source="business_document.document_no",
+        read_only=True,
+    )
+
+    class Meta:
+        model = InvoiceRecord
+        fields = [
+            "id",
+            "invoice_no",
+            "invoice_date",
+            "customer",
+            "business_document",
+            "business_document_no",
+            "partner_code",
+            "partner_name",
+            "invoice_type",
+            "amount",
+            "status",
+            "status_label",
+            "remark",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {
+            "invoice_no": {"required": False},
+            "partner_code": {"required": False},
+            "partner_name": {"required": False},
+        }
+
+    def validate(self, attrs):
+        customer = attrs.get("customer")
+        if self.instance and customer is None and "customer" not in attrs:
+            customer = self.instance.customer
+
+        if not customer:
+            raise serializers.ValidationError({"customer": "请选择基础信息里的客户"})
+
+        attrs.update({"partner_code": customer.code, "partner_name": customer.name})
+        return attrs
+
+    def create(self, validated_data):
+        if not validated_data.get("invoice_no"):
+            validated_data["invoice_no"] = next_sequential_code(
+                InvoiceRecord,
+                "FP",
+                width=6,
+                field_name="invoice_no",
             )
         return super().create(validated_data)

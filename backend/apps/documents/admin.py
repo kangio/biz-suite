@@ -17,6 +17,8 @@ class BusinessDocumentAdmin(admin.ModelAdmin):
         "document_type",
         "document_date",
         "partner_name",
+        "delivery_person",
+        "handler",
         "total_amount",
         "status",
     ]

@@ -4,6 +4,7 @@ import DashboardView from "./views/DashboardView.vue";
 import DocumentEntryView from "./views/DocumentEntryView.vue";
 import DocumentFormView from "./views/DocumentFormView.vue";
 import DocumentPrintView from "./views/DocumentPrintView.vue";
+import InvoiceManagementView from "./views/InvoiceManagementView.vue";
 import LoginView from "./views/LoginView.vue";
 import MasterDataView from "./views/MasterDataView.vue";
 import PaymentEntryView from "./views/PaymentEntryView.vue";
@@ -120,6 +121,11 @@ export const router = createRouter({
       name: "sales-receipts",
       component: PaymentEntryView,
       props: { title: "收款录入", paymentType: "receive" }
+    },
+    {
+      path: "/sales/invoices",
+      name: "sales-invoices",
+      component: InvoiceManagementView
     },
     {
       path: "/payments/receipts",

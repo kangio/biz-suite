@@ -43,6 +43,13 @@ class BusinessDocument(models.Model):
     phone = models.CharField("Phone", max_length=128, blank=True)
     address = models.CharField("Address", max_length=255, blank=True)
     shipping_method = models.CharField("Shipping Method", max_length=128, blank=True)
+    delivery_person = models.CharField(
+        "Delivery Person",
+        max_length=128,
+        blank=True,
+        default="",
+    )
+    handler = models.CharField("Handler", max_length=128, blank=True, default="")
     total_amount = models.DecimalField(
         "Total Amount",
         max_digits=14,
