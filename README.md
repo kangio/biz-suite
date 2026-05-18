@@ -130,6 +130,162 @@ pixi run backend-migrate
 pixi run python backend/manage.py collectstatic --noinput
 ```
 
+## Windows 打包和安装
+
+Windows 安装包用于普通生产部署。安装机不需要 Python、Node、pixi、.NET SDK 或 Inno Setup；构建机会把运行时、后端、前端构建产物、服务包装器和托盘程序一起打进安装包。
+
+### 构建机依赖
+
+当前已验证的构建依赖位置：
+
+```text
+.NET 8 SDK:
+C:\Users\WIN11\.dotnet\sdk\8.0.421
+
+Inno Setup:
+C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+
+WinSW:
+packaging\windows\vendor\WinSW-x64.exe
+```
+
+说明：
+
+- `.NET 8 SDK` 只用于编译右下角托盘程序。
+- `Inno Setup` 只用于生成 `BizSuite-Setup-x64.exe`。
+- `WinSW-x64.exe` 用于把 Waitress 后端包装成 Windows 服务。
+- 这些是构建机依赖，不是客户安装机依赖。
+
+### 构建安装包
+
+在项目根目录执行：
+
+```powershell
+pixi run windows-package
+```
+
+构建流程会执行：
+
+```text
+1. npm run build 生成 frontend/dist
+2. Django collectstatic 收集静态文件
+3. dotnet publish 编译 BizSuiteTray.exe
+4. 复制 backend、frontend/dist、staticfiles、runtime、service、tray、scripts
+5. Inno Setup 编译安装包
+```
+
+生成文件：
+
+```text
+dist\windows\installer\BizSuite-Setup-x64.exe
+```
+
+### 安装流程
+
+在目标 Windows 电脑上运行：
+
+```text
+BizSuite-Setup-x64.exe
+```
+
+安装器支持自定义安装路径，默认安装到：
+
+```text
+C:\Program Files\BizSuite
+```
+
+运行数据固定在：
+
+```text
+C:\ProgramData\BizSuite
+```
+
+安装器会执行：
+
+```text
+1. 复制完整运行文件
+2. 创建 ProgramData 数据、备份、日志、配置目录
+3. 写入 C:\ProgramData\BizSuite\config\app.env
+4. 执行数据库迁移
+5. 执行 collectstatic
+6. 注册 BizSuiteService Windows 服务
+7. 启动后端服务
+8. 注册托盘程序登录自启
+9. 启动右下角 BizSuite 图标
+```
+
+默认只允许本机访问：
+
+```text
+http://127.0.0.1:8000/
+```
+
+安装时勾选“允许局域网访问 8000 端口”后，会监听：
+
+```text
+http://0.0.0.0:8000/
+```
+
+并添加 Windows 防火墙规则：
+
+```text
+BizSuite 8000
+```
+
+### 右下角菜单
+
+安装后右下角 BizSuite 图标提供：
+
+```text
+打开业务系统
+访问地址：http://127.0.0.1:8000
+
+服务状态：运行中
+启动服务
+停止服务
+重启服务
+
+立即备份
+打开数据目录
+打开备份目录
+查看日志
+
+开机自启：已启用
+退出应用
+```
+
+`退出应用` 表示停止后端服务并关闭右下角图标。
+
+### 卸载流程
+
+Windows “设置 -> 应用 -> 已安装的应用”中卸载 BizSuite 时，会调用安装器生成的卸载程序。
+
+卸载会清理：
+
+```text
+BizSuiteService Windows 服务
+右下角托盘进程
+防火墙规则 BizSuite 8000
+托盘登录自启注册表
+HKLM\Software\BizSuite
+安装目录 C:\Program Files\BizSuite 或用户自定义目录
+开始菜单和桌面快捷方式
+```
+
+默认保留业务数据：
+
+```text
+C:\ProgramData\BizSuite
+```
+
+卸载器会询问是否同时删除业务数据、备份、日志和配置，并要求二次确认。没有确认时，不删除 `C:\ProgramData\BizSuite`。
+
+更详细的打包说明见：
+
+```text
+packaging\windows\README.md
+```
+
 ## 项目约定
 
 - 开发使用监听 `0.0.0.0:5173`（前端）和 `127.0.0.1:8000`（后端）。

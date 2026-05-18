@@ -6,7 +6,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
-from .models import BackupRecord
+from .models import BackupRecord, SystemSetting
 
 
 class AppConfigTests(TestCase):
@@ -28,6 +28,49 @@ class AppConfigTests(TestCase):
                 "company_name": "示例公司",
                 "version": "9.9.9",
             },
+        )
+
+    @override_settings(BIZSUITE_COMPANY_NAME="示例公司")
+    def test_app_config_uses_initialized_company_name(self):
+        SystemSetting.objects.create(key="company_name", value="初始化公司")
+
+        response = self.client.get("/api/system/app-config/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["company_name"], "初始化公司")
+
+
+class SetupTests(TestCase):
+    def test_setup_status_is_false_before_initialization(self):
+        response = self.client.get("/api/system/setup-status/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"initialized": False})
+
+    def test_setup_creates_fixed_admin_and_company_setting(self):
+        response = self.client.post(
+            "/api/system/setup/",
+            {
+                "company_name": "测试公司",
+                "app_title": "业务系统",
+                "password": "secret123",
+                "confirm_password": "secret123",
+            },
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        admin = get_user_model().objects.get(username="admin")
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("secret123"))
+        self.assertEqual(
+            SystemSetting.objects.get(key="company_name").value,
+            "测试公司",
+        )
+        self.assertEqual(
+            SystemSetting.objects.get(key="setup_completed").value,
+            "1",
         )
 
 

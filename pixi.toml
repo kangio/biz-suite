@@ -45,3 +45,4 @@ frontend-install = { cmd = "npm install", cwd = "frontend" }
 frontend-dev = { cmd = "npm run dev", cwd = "frontend" }
 frontend-build = { cmd = "npm run build", cwd = "frontend" }
 lint = "ruff check backend"
+windows-package = "powershell -NoProfile -ExecutionPolicy Bypass -File packaging/windows/build-release.ps1"

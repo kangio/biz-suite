@@ -134,6 +134,10 @@ export interface AppConfig {
   version: string;
 }
 
+export interface SetupStatus {
+  initialized: boolean;
+}
+
 export interface BackupRecord {
   id: number;
   backup_type: string;

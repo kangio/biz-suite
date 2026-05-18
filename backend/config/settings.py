@@ -8,6 +8,10 @@ ROOT_DIR = BASE_DIR.parent
 
 load_dotenv(ROOT_DIR / ".env")
 
+env_file = os.getenv("BIZSUITE_ENV_FILE")
+if env_file:
+    load_dotenv(env_file)
+
 
 def root_relative_path(value):
     path = Path(value)

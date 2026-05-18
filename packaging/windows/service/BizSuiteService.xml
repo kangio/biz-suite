@@ -1,0 +1,13 @@
+<service>
+  <id>BizSuiteService</id>
+  <name>BizSuite 后端服务</name>
+  <description>BizSuite local Django/Waitress backend service.</description>
+  <executable>%BASE%\run-service.cmd</executable>
+  <workingdirectory>%BASE%\..</workingdirectory>
+  <startmode>Automatic</startmode>
+  <logpath>%ProgramData%\BizSuite\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10485760</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>

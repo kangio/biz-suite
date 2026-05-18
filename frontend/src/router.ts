@@ -11,6 +11,7 @@ import PaymentEntryView from "./views/PaymentEntryView.vue";
 import ProductionEntryView from "./views/ProductionEntryView.vue";
 import ReportQueryView from "./views/ReportQueryView.vue";
 import SettingsView from "./views/SettingsView.vue";
+import SetupView from "./views/SetupView.vue";
 import UserManagementView from "./views/UserManagementView.vue";
 
 export const router = createRouter({
@@ -20,6 +21,11 @@ export const router = createRouter({
       path: "/login",
       name: "login",
       component: LoginView
+    },
+    {
+      path: "/setup",
+      name: "setup",
+      component: SetupView
     },
     {
       path: "/",
@@ -178,22 +184,42 @@ export const router = createRouter({
   ]
 });
 
-if (import.meta.env.PROD) {
-  router.beforeEach(async (to) => {
-    if (to.path === "/login") {
-      return true;
-    }
-
-    const response = await fetch("/api/auth/me/", {
-      credentials: "include"
-    });
-    if (response.ok) {
-      return true;
-    }
-
-    return {
-      path: "/login",
-      query: { redirect: to.fullPath }
-    };
+router.beforeEach(async (to) => {
+  const setupResponse = await fetch("/api/system/setup-status/", {
+    credentials: "include"
   });
-}
+  const setupStatus = setupResponse.ok
+    ? await setupResponse.json()
+    : { initialized: true };
+
+  if (!setupStatus.initialized) {
+    if (to.path === "/setup") {
+      return true;
+    }
+    return {
+      path: "/setup"
+    };
+  }
+
+  if (to.path === "/setup") {
+    return {
+      path: "/login"
+    };
+  }
+
+  if (to.path === "/login") {
+    return true;
+  }
+
+  const response = await fetch("/api/auth/me/", {
+    credentials: "include"
+  });
+  if (response.ok) {
+    return true;
+  }
+
+  return {
+    path: "/login",
+    query: { redirect: to.fullPath }
+  };
+});

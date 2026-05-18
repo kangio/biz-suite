@@ -1,5 +1,5 @@
 <template>
-  <router-view v-if="isLoginRoute" />
+  <router-view v-if="isPublicRoute" />
 
   <el-container v-else class="app-shell">
     <div
@@ -165,7 +165,7 @@ function closeSidebarOnMobile() {
   }
 }
 
-const isLoginRoute = computed(() => route.path === "/login");
+const isPublicRoute = computed(() => route.path === "/login" || route.path === "/setup");
 const defaultOpeneds = ["/master-data", "/purchase", "/sales", "/production", "/reports"];
 const activeMenu = computed(() => route.path);
 const userInitial = computed(() => currentUser.username.slice(0, 1).toUpperCase() || "U");
@@ -265,7 +265,7 @@ function formatBackupTime(value: string) {
 }
 
 async function loadCurrentUser() {
-  if (isLoginRoute.value) {
+  if (isPublicRoute.value) {
     return;
   }
   try {

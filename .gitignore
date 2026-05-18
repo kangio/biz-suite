@@ -24,5 +24,8 @@ dist/
 build/
 node_modules/
 *.tsbuildinfo
+packaging/windows/tray/bin/
+packaging/windows/tray/obj/
+packaging/windows/vendor/*.exe
 old/
 exports_*/

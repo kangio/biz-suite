@@ -1,15 +1,35 @@
-
+import json
 import sqlite3
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth import get_user_model, login
 from django.db import connection
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
-from .models import BackupRecord
+from .models import BackupRecord, SystemSetting
+
+SETUP_COMPLETED_KEY = "setup_completed"
+COMPANY_NAME_KEY = "company_name"
+APP_TITLE_KEY = "app_title"
+
+
+def get_setting(key, default=""):
+    setting = SystemSetting.objects.filter(key=key).first()
+    return setting.value if setting else default
+
+
+def set_setting(key, value):
+    SystemSetting.objects.update_or_create(key=key, defaults={"value": value})
+
+
+def setup_completed():
+    if get_setting(SETUP_COMPLETED_KEY) != "1":
+        return False
+    return get_user_model().objects.filter(username="admin", is_active=True).exists()
 
 
 def backup_payload(record):
@@ -31,14 +51,73 @@ def backup_payload(record):
 
 @require_GET
 def app_config(request):
+    company_name = get_setting(COMPANY_NAME_KEY, settings.BIZSUITE_COMPANY_NAME)
+    app_title = get_setting(APP_TITLE_KEY, settings.BIZSUITE_APP_TITLE)
     return JsonResponse(
         {
             "app_name": settings.BIZSUITE_APP_NAME,
-            "app_title": settings.BIZSUITE_APP_TITLE,
-            "company_name": settings.BIZSUITE_COMPANY_NAME,
+            "app_title": app_title,
+            "company_name": company_name,
             "version": settings.BIZSUITE_APP_VERSION,
         }
     )
+
+
+@require_GET
+def setup_status(request):
+    return JsonResponse({"initialized": setup_completed()})
+
+
+@csrf_exempt
+@require_POST
+def complete_setup(request):
+    if setup_completed():
+        return JsonResponse(
+            {"detail": "BizSuite has already been initialized."},
+            status=400,
+        )
+
+    company_name = request.POST.get("company_name", "").strip()
+    app_title = request.POST.get("app_title", "").strip()
+    password = request.POST.get("password", "")
+    confirm_password = request.POST.get("confirm_password", "")
+
+    if request.content_type.startswith("application/json"):
+        try:
+            payload = json.loads(request.body.decode("utf-8"))
+        except json.JSONDecodeError:
+            payload = {}
+        company_name = str(payload.get("company_name", "")).strip()
+        app_title = str(payload.get("app_title", "")).strip()
+        password = str(payload.get("password", ""))
+        confirm_password = str(payload.get("confirm_password", ""))
+
+    if not company_name:
+        return JsonResponse({"detail": "请输入公司名称。"}, status=400)
+    if not password:
+        return JsonResponse({"detail": "请输入 admin 新密码。"}, status=400)
+    if password != confirm_password:
+        return JsonResponse({"detail": "两次输入的密码不一致。"}, status=400)
+    if len(password) < 6:
+        return JsonResponse({"detail": "密码至少 6 位。"}, status=400)
+
+    User = get_user_model()
+    admin, _ = User.objects.get_or_create(
+        username="admin",
+        defaults={"is_staff": True, "is_superuser": True, "is_active": True},
+    )
+    admin.is_staff = True
+    admin.is_superuser = True
+    admin.is_active = True
+    admin.set_password(password)
+    admin.save(update_fields=["password", "is_staff", "is_superuser", "is_active"])
+
+    set_setting(COMPANY_NAME_KEY, company_name)
+    set_setting(APP_TITLE_KEY, app_title or settings.BIZSUITE_APP_TITLE)
+    set_setting(SETUP_COMPLETED_KEY, "1")
+
+    login(request, admin)
+    return JsonResponse({"detail": "ok"})
 
 
 @require_GET
@@ -107,4 +186,7 @@ def create_backup(request):
             operator=operator,
             error_message=str(exc),
         )
-        return JsonResponse({"backup": backup_payload(record), "detail": str(exc)}, status=500)
+        return JsonResponse(
+            {"backup": backup_payload(record), "detail": str(exc)},
+            status=500,
+        )
