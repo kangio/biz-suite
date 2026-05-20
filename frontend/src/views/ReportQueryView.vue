@@ -44,7 +44,7 @@
           />
         </div>
       </el-form-item>
-      <el-form-item label="余额依据">
+      <el-form-item v-if="props.partnerType === 'customer'" label="余额依据">
         <el-radio-group v-model="filters.balanceBasis">
           <el-radio-button label="delivery">销售发货</el-radio-button>
           <el-radio-button label="invoice">开票记录</el-radio-button>
@@ -101,15 +101,15 @@
         <strong>{{ summary.opening_balance }}</strong>
       </div>
       <div>
-        <span>本期销售</span>
+        <span>{{ periodSalesLabel }}</span>
         <strong>{{ summary.period_sales }}</strong>
       </div>
-      <div>
+      <div v-if="props.partnerType === 'customer'">
         <span>本期开票</span>
         <strong>{{ summary.period_invoice }}</strong>
       </div>
       <div>
-        <span>本期收款</span>
+        <span>{{ periodReceiptLabel }}</span>
         <strong>{{ summary.period_receipt }}</strong>
       </div>
       <div>
@@ -226,6 +226,12 @@ const isReconciliation = computed(() => Boolean(props.partnerType));
 const partnerLabel = computed(() =>
   props.partnerType === "supplier" ? "供应商名称" : "客户名称"
 );
+const periodSalesLabel = computed(() =>
+  props.partnerType === "supplier" ? "本期采购" : "本期销售"
+);
+const periodReceiptLabel = computed(() =>
+  props.partnerType === "supplier" ? "本期付款" : "本期收款"
+);
 
 const filters = reactive({
   startDate: "",
@@ -336,35 +342,37 @@ async function loadPartners() {
 }
 
 async function loadReconciliation() {
-  if (props.partnerType !== "customer") {
-    rows.value = [];
-    ElMessage.warning("当前先支持客户对账数据读取");
-    return;
-  }
-
   if (!filters.partnerId) {
     resetReportData();
     return;
   }
 
   const params = new URLSearchParams();
-  params.set("customer_id", String(filters.partnerId));
+  const partnerParam =
+    props.partnerType === "supplier" ? "supplier_id" : "customer_id";
+  params.set(partnerParam, String(filters.partnerId));
   if (filters.startDate) {
     params.set("start_date", filters.startDate);
   }
   if (filters.endDate) {
     params.set("end_date", filters.endDate);
   }
-  params.set("basis", filters.balanceBasis);
+  if (props.partnerType === "customer") {
+    params.set("basis", filters.balanceBasis);
+  }
+  const endpoint =
+    props.partnerType === "supplier"
+      ? "/reports/supplier-reconciliation/"
+      : "/reports/customer-reconciliation/";
 
   try {
     const response = await apiClient.get<ReconciliationResponse>(
-      `/reports/customer-reconciliation/?${params.toString()}`
+      `${endpoint}?${params.toString()}`
     );
     Object.assign(summary, response.data.summary);
     rows.value = response.data.rows;
   } catch {
-    ElMessage.error("读取客户对账数据失败");
+    ElMessage.error("读取对账数据失败");
   }
 }
 
@@ -399,6 +407,15 @@ watch(
     document.title = range ? `${name}${range}` : name;
   },
   { immediate: true }
+);
+
+watch(
+  () => props.partnerType,
+  async () => {
+    partnerOptions.value = [];
+    resetFilters();
+    await loadPartners();
+  }
 );
 
 onMounted(() => {
