@@ -26,14 +26,29 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="时间范围">
-        <el-date-picker
-          v-model="filters.dateRange"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-        />
+      <el-form-item label="时间范围" class="date-filter-item">
+        <div class="date-filter-pair">
+          <el-date-picker
+            v-model="filters.startDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            placeholder="开始日期"
+          />
+          <el-date-picker
+            v-model="filters.endDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            placeholder="结束日期"
+          />
+        </div>
+      </el-form-item>
+      <el-form-item label="余额依据">
+        <el-radio-group v-model="filters.balanceBasis">
+          <el-radio-button label="delivery">销售发货</el-radio-button>
+          <el-radio-button label="invoice">开票记录</el-radio-button>
+        </el-radio-group>
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="loadReconciliation">查询</el-button>
@@ -44,14 +59,23 @@
 
   <section v-else class="work-panel report-filter-panel no-print">
     <el-form :model="filters" label-width="96px" class="report-filter">
-      <el-form-item label="日期范围">
-        <el-date-picker
-          v-model="filters.dateRange"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-        />
+      <el-form-item label="日期范围" class="date-filter-item">
+        <div class="date-filter-pair">
+          <el-date-picker
+            v-model="filters.startDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            placeholder="开始日期"
+          />
+          <el-date-picker
+            v-model="filters.endDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            placeholder="结束日期"
+          />
+        </div>
       </el-form-item>
       <el-form-item label="编号">
         <el-input v-model="filters.code" placeholder="客户/供应商/货品编号" />
@@ -73,7 +97,7 @@
     </div>
     <div v-if="isReconciliation" class="reconciliation-summary no-print">
       <div>
-        <span>期初欠款</span>
+        <span>期初结余</span>
         <strong>{{ summary.opening_balance }}</strong>
       </div>
       <div>
@@ -89,7 +113,7 @@
         <strong>{{ summary.period_receipt }}</strong>
       </div>
       <div>
-        <span>期末欠款</span>
+        <span>期末结余</span>
         <strong>{{ summary.ending_balance }}</strong>
       </div>
     </div>
@@ -185,6 +209,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { apiClient } from "../api/client";
 
 type PartnerType = "customer" | "supplier";
+type BalanceBasis = "delivery" | "invoice";
 
 interface PartnerOption {
   id: number;
@@ -203,7 +228,9 @@ const partnerLabel = computed(() =>
 );
 
 const filters = reactive({
-  dateRange: [] as string[],
+  startDate: "",
+  endDate: "",
+  balanceBasis: "delivery" as BalanceBasis,
   code: "",
   name: "",
   partnerId: ""
@@ -270,12 +297,13 @@ const reportTitleRange = computed(() => {
     return "";
   }
 
-  const [startDate, endDate] = filters.dateRange;
-  if (!startDate || !endDate) {
+  if (!filters.startDate && !filters.endDate) {
     return "";
   }
 
-  return `(${formatDate(startDate)}-${formatDate(endDate)})`;
+  const startText = filters.startDate ? formatDate(filters.startDate) : "不限";
+  const endText = filters.endDate ? formatDate(filters.endDate) : "不限";
+  return `(${startText}-${endText})`;
 });
 
 async function fetchAllRecords<T>(url: string): Promise<T[]> {
@@ -321,13 +349,13 @@ async function loadReconciliation() {
 
   const params = new URLSearchParams();
   params.set("customer_id", String(filters.partnerId));
-  const [startDate, endDate] = filters.dateRange;
-  if (startDate) {
-    params.set("start_date", startDate);
+  if (filters.startDate) {
+    params.set("start_date", filters.startDate);
   }
-  if (endDate) {
-    params.set("end_date", endDate);
+  if (filters.endDate) {
+    params.set("end_date", filters.endDate);
   }
+  params.set("basis", filters.balanceBasis);
 
   try {
     const response = await apiClient.get<ReconciliationResponse>(
@@ -341,7 +369,9 @@ async function loadReconciliation() {
 }
 
 function resetFilters() {
-  filters.dateRange = [];
+  filters.startDate = "";
+  filters.endDate = "";
+  filters.balanceBasis = "delivery";
   filters.code = "";
   filters.name = "";
   filters.partnerId = "";

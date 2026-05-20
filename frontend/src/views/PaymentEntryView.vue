@@ -92,15 +92,23 @@
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="日期范围">
-        <el-date-picker
-          v-model="historyFilters.dateRange"
-          type="daterange"
-          value-format="YYYY-MM-DD"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-        />
+      <el-form-item label="日期范围" class="date-filter-item">
+        <div class="date-filter-pair">
+          <el-date-picker
+            v-model="historyFilters.startDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            placeholder="开始日期"
+          />
+          <el-date-picker
+            v-model="historyFilters.endDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            clearable
+            placeholder="结束日期"
+          />
+        </div>
       </el-form-item>
       <el-form-item>
         <el-button @click="resetHistoryFilters">重置</el-button>
@@ -161,14 +169,16 @@ const editingPaymentId = ref<number | null>(null);
 const historyFilters = reactive({
   keyword: "",
   partnerId: null as number | null,
-  dateRange: [] as string[]
+  startDate: "",
+  endDate: ""
 });
 
 const hasActiveFilters = computed(() =>
   Boolean(
     historyFilters.keyword.trim() ||
       historyFilters.partnerId !== null ||
-      historyFilters.dateRange.length === 2
+      historyFilters.startDate ||
+      historyFilters.endDate
   )
 );
 
@@ -198,11 +208,11 @@ const visiblePayments = computed(() => {
       return false;
     }
 
-    if (historyFilters.dateRange.length === 2) {
-      const [start, end] = historyFilters.dateRange;
-      if (row.payment_date < start || row.payment_date > end) {
-        return false;
-      }
+    if (historyFilters.startDate && row.payment_date < historyFilters.startDate) {
+      return false;
+    }
+    if (historyFilters.endDate && row.payment_date > historyFilters.endDate) {
+      return false;
     }
 
     return true;
@@ -332,7 +342,8 @@ async function deletePayment(row: PaymentRecord) {
 function resetHistoryFilters() {
   historyFilters.keyword = "";
   historyFilters.partnerId = null;
-  historyFilters.dateRange = [];
+  historyFilters.startDate = "";
+  historyFilters.endDate = "";
 }
 
 watch(

@@ -29,7 +29,11 @@ class CustomerReconciliationTests(TestCase):
         self.assertEqual(data["summary"]["period_receipt"], "0.00")
 
     def test_customer_reconciliation_merges_sales_invoice_and_receipt(self):
-        customer = Customer.objects.create(code="K001", name="客户")
+        customer = Customer.objects.create(
+            code="K001",
+            name="客户",
+            opening_balance="30.00",
+        )
         other_customer = Customer.objects.create(code="K002", name="其他客户")
         document = BusinessDocument.objects.create(
             document_no="XS001",
@@ -92,12 +96,205 @@ class CustomerReconciliationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
+        self.assertEqual(data["summary"]["opening_balance"], "30.00")
         self.assertEqual(data["summary"]["period_sales"], "200.00")
         self.assertEqual(data["summary"]["period_invoice"], "200.00")
         self.assertEqual(data["summary"]["period_receipt"], "50.00")
-        self.assertEqual(data["summary"]["ending_balance"], "150.00")
+        self.assertEqual(data["summary"]["ending_balance"], "180.00")
         self.assertEqual(
             [row["business_type"] for row in data["rows"]],
-            ["期初", "销售", "开票", "收款"],
+            ["期初结余", "销售", "开票", "收款"],
         )
         self.assertNotIn("999.00", [row["credit_amount"] for row in data["rows"]])
+
+    def test_customer_reconciliation_without_dates_starts_with_initial_balance(self):
+        customer = Customer.objects.create(
+            code="K001",
+            name="客户",
+            opening_balance="30.00",
+        )
+        document = BusinessDocument.objects.create(
+            document_no="XS001",
+            document_type=BusinessDocument.DocumentType.FINISHED_SALE_OUT,
+            document_date=date(2026, 5, 2),
+            customer=customer,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            total_amount="200.00",
+        )
+        BusinessDocumentLine.objects.create(
+            document=document,
+            line_no=1,
+            item_name="成品A",
+            unit_price="100.00",
+            quantity=2,
+            amount="200.00",
+        )
+        PaymentRecord.objects.create(
+            payment_no="SK001",
+            payment_type=PaymentRecord.PaymentType.RECEIVE,
+            payment_date=date(2026, 5, 4),
+            customer=customer,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            amount="50.00",
+        )
+
+        response = self.client.get(
+            "/api/reports/customer-reconciliation/",
+            {"customer_id": customer.id},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["rows"][0]["business_type"], "期初结余")
+        self.assertEqual(data["rows"][0]["date"], "2026-05-02")
+        self.assertEqual(data["rows"][0]["balance"], "30.00")
+        self.assertEqual(data["summary"]["opening_balance"], "30.00")
+        self.assertEqual(data["summary"]["ending_balance"], "180.00")
+
+    def test_customer_reconciliation_without_dates_keeps_empty_initial_date_without_rows(self):
+        customer = Customer.objects.create(
+            code="K001",
+            name="客户",
+            opening_balance="30.00",
+        )
+
+        response = self.client.get(
+            "/api/reports/customer-reconciliation/",
+            {"customer_id": customer.id},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["rows"][0]["business_type"], "期初结余")
+        self.assertEqual(data["rows"][0]["date"], "")
+        self.assertEqual(data["rows"][0]["balance"], "30.00")
+
+    def test_customer_reconciliation_can_use_invoice_basis(self):
+        customer = Customer.objects.create(
+            code="K001",
+            name="客户",
+            opening_balance="30.00",
+        )
+        document = BusinessDocument.objects.create(
+            document_no="XS001",
+            document_type=BusinessDocument.DocumentType.FINISHED_SALE_OUT,
+            document_date=date(2026, 5, 2),
+            customer=customer,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            total_amount="300.00",
+        )
+        BusinessDocumentLine.objects.create(
+            document=document,
+            line_no=1,
+            item_name="成品A",
+            unit_price="100.00",
+            quantity=3,
+            amount="300.00",
+        )
+        InvoiceRecord.objects.create(
+            record_no="K001-2026-001",
+            invoice_no="FP001",
+            invoice_date=date(2026, 5, 3),
+            customer=customer,
+            business_document=document,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            amount="200.00",
+            status=InvoiceRecord.InvoiceStatus.ISSUED,
+        )
+        PaymentRecord.objects.create(
+            payment_no="SK001",
+            payment_type=PaymentRecord.PaymentType.RECEIVE,
+            payment_date=date(2026, 5, 4),
+            customer=customer,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            amount="50.00",
+        )
+
+        response = self.client.get(
+            "/api/reports/customer-reconciliation/",
+            {
+                "customer_id": customer.id,
+                "basis": "invoice",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        sales_row = data["rows"][1]
+        invoice_row = data["rows"][2]
+        self.assertEqual(sales_row["business_type"], "销售")
+        self.assertEqual(sales_row["debit_amount"], "")
+        self.assertEqual(sales_row["direction"], "平")
+        self.assertEqual(sales_row["balance"], "30.00")
+        self.assertEqual(invoice_row["business_type"], "开票")
+        self.assertEqual(invoice_row["debit_amount"], "200.00")
+        self.assertEqual(invoice_row["invoice_amount"], "200.00")
+        self.assertEqual(invoice_row["direction"], "借")
+        self.assertEqual(invoice_row["balance"], "230.00")
+        self.assertEqual(data["summary"]["ending_balance"], "180.00")
+
+    def test_customer_reconciliation_delivery_basis_is_default(self):
+        customer = Customer.objects.create(
+            code="K001",
+            name="客户",
+            opening_balance="30.00",
+        )
+        document = BusinessDocument.objects.create(
+            document_no="XS001",
+            document_type=BusinessDocument.DocumentType.FINISHED_SALE_OUT,
+            document_date=date(2026, 5, 2),
+            customer=customer,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            total_amount="300.00",
+        )
+        BusinessDocumentLine.objects.create(
+            document=document,
+            line_no=1,
+            item_name="成品A",
+            unit_price="100.00",
+            quantity=3,
+            amount="300.00",
+        )
+        InvoiceRecord.objects.create(
+            record_no="K001-2026-001",
+            invoice_no="FP001",
+            invoice_date=date(2026, 5, 3),
+            customer=customer,
+            business_document=document,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            amount="200.00",
+            status=InvoiceRecord.InvoiceStatus.ISSUED,
+        )
+        PaymentRecord.objects.create(
+            payment_no="SK001",
+            payment_type=PaymentRecord.PaymentType.RECEIVE,
+            payment_date=date(2026, 5, 4),
+            customer=customer,
+            partner_code=customer.code,
+            partner_name=customer.name,
+            amount="50.00",
+        )
+
+        response = self.client.get(
+            "/api/reports/customer-reconciliation/",
+            {"customer_id": customer.id},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        sales_row = data["rows"][1]
+        invoice_row = data["rows"][2]
+        self.assertEqual(sales_row["debit_amount"], "300.00")
+        self.assertEqual(sales_row["direction"], "借")
+        self.assertEqual(sales_row["balance"], "330.00")
+        self.assertEqual(invoice_row["debit_amount"], "")
+        self.assertEqual(invoice_row["direction"], "平")
+        self.assertEqual(invoice_row["balance"], "330.00")
+        self.assertEqual(data["summary"]["ending_balance"], "280.00")

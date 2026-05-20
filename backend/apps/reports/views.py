@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.documents.models import BusinessDocument
 from apps.finance.models import InvoiceRecord, PaymentRecord
+from apps.partners.models import Customer
 
 
 def money(value):
@@ -35,6 +36,9 @@ def customer_reconciliation(request):
     customer_id = request.query_params.get("customer_id")
     start_date = parse_optional_date(request.query_params.get("start_date"))
     end_date = parse_optional_date(request.query_params.get("end_date"))
+    balance_basis = request.query_params.get("basis")
+    if balance_basis not in {"delivery", "invoice"}:
+        balance_basis = "delivery"
 
     empty_summary = {
         "opening_balance": money(0),
@@ -58,7 +62,12 @@ def customer_reconciliation(request):
     payments = payments.filter(customer_id=customer_id)
     invoices = invoices.filter(customer_id=customer_id)
 
-    opening_balance = Decimal("0")
+    base_opening_balance = (
+        Customer.objects.filter(id=customer_id)
+        .values_list("opening_balance", flat=True)
+        .first()
+    )
+    opening_balance = Decimal(base_opening_balance or 0)
     rows = []
     period_sales = Decimal("0")
     period_invoice = Decimal("0")
@@ -68,11 +77,13 @@ def customer_reconciliation(request):
         for line in document.lines.all():
             amount = Decimal(line.amount or 0)
             if start_date and document.document_date < start_date:
-                opening_balance += amount
+                if balance_basis == "delivery":
+                    opening_balance += amount
                 continue
             if not in_range(document.document_date, start_date, end_date):
                 continue
             period_sales += amount
+            affects_balance = balance_basis == "delivery"
             rows.append(
                 {
                     "sort_date": document.document_date,
@@ -85,10 +96,10 @@ def customer_reconciliation(request):
                     "unit": line.unit,
                     "debit_quantity": str(line.quantity),
                     "debit_unit_price": money(line.unit_price),
-                    "debit_amount": money(amount),
+                    "debit_amount": money(amount) if affects_balance else "",
                     "invoice_amount": "",
                     "credit_amount": "",
-                    "direction": "借",
+                    "direction": "借" if affects_balance else "平",
                     "balance": "",
                     "remark": line.remark or document.remark,
                 }
@@ -133,9 +144,14 @@ def customer_reconciliation(request):
 
     for invoice in invoices:
         amount = Decimal(invoice.amount or 0)
+        if start_date and invoice.invoice_date < start_date:
+            if balance_basis == "invoice":
+                opening_balance += amount
+            continue
         if not in_range(invoice.invoice_date, start_date, end_date):
             continue
         period_invoice += amount
+        affects_balance = balance_basis == "invoice"
         rows.append(
             {
                 "sort_date": invoice.invoice_date,
@@ -150,10 +166,10 @@ def customer_reconciliation(request):
                 "unit": "",
                 "debit_quantity": "",
                 "debit_unit_price": "",
-                "debit_amount": "",
+                "debit_amount": money(amount) if affects_balance else "",
                 "invoice_amount": money(amount),
                 "credit_amount": "",
-                "direction": "平",
+                "direction": "借" if affects_balance else "平",
                 "balance": "",
                 "remark": " ".join(
                     part
@@ -170,26 +186,27 @@ def customer_reconciliation(request):
     rows.sort(key=lambda row: (row["sort_date"], row["sort_order"], row["document_no"]))
 
     balance = opening_balance
-    output_rows = []
-    if start_date:
-        output_rows.append(
-            {
-                "date": start_date.isoformat(),
-                "business_type": "期初",
-                "document_no": "",
-                "item_name": "",
-                "spec": "",
-                "unit": "",
-                "debit_quantity": "",
-                "debit_unit_price": "",
-                "debit_amount": "",
-                "invoice_amount": "",
-                "credit_amount": "",
-                "direction": "平",
-                "balance": money(balance),
-                "remark": "期初余额",
-            }
-        )
+    opening_row_date = start_date
+    if not opening_row_date and rows:
+        opening_row_date = rows[0]["sort_date"]
+    output_rows = [
+        {
+            "date": opening_row_date.isoformat() if opening_row_date else "",
+            "business_type": "期初结余",
+            "document_no": "",
+            "item_name": "",
+            "spec": "",
+            "unit": "",
+            "debit_quantity": "",
+            "debit_unit_price": "",
+            "debit_amount": "",
+            "invoice_amount": "",
+            "credit_amount": "",
+            "direction": "平",
+            "balance": money(balance),
+            "remark": "起算结余",
+        }
+    ]
 
     for row in rows:
         balance += Decimal(row["debit_amount"] or 0)

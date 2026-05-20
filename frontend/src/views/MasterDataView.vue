@@ -16,6 +16,13 @@
       <el-table-column v-if="isPartner" prop="contact_name" label="联系人" width="120" />
       <el-table-column v-if="isPartner || isWarehouse || isEmployee" prop="phone" label="电话" width="150" />
       <el-table-column v-if="isPartner || isWarehouse" prop="address" label="地址" min-width="180" />
+      <el-table-column
+        v-if="isPartner"
+        prop="opening_balance"
+        :label="openingBalanceLabel"
+        width="140"
+        align="right"
+      />
       <el-table-column v-if="isEmployee" prop="position" label="岗位" width="140" />
       <el-table-column v-if="isEmployee" prop="department" label="部门" width="140" />
       <el-table-column v-if="isItem" prop="spec" label="规格型号" min-width="180" />
@@ -49,6 +56,17 @@
       </el-form-item>
       <el-form-item v-if="isPartner || isWarehouse" label="地址">
         <el-input v-model="form.address" />
+      </el-form-item>
+      <el-form-item v-if="isPartner" :label="openingBalanceLabel">
+        <el-input-number
+          v-model="form.opening_balance"
+          :precision="2"
+          :step="100"
+          :controls="false"
+        />
+      </el-form-item>
+      <el-form-item v-if="isPartner" label="备注">
+        <el-input v-model="form.remark" type="textarea" :rows="3" />
       </el-form-item>
       <el-form-item v-if="isWarehouse" label="备注">
         <el-input v-model="form.remark" type="textarea" :rows="3" />
@@ -115,6 +133,7 @@ interface MasterRecord {
   department: string;
   item_type?: string;
   current_qty?: number;
+  opening_balance?: number;
   remark: string;
 }
 
@@ -126,6 +145,9 @@ const isItem = computed(() =>
 );
 const isWarehouse = computed(() => props.entityType === "warehouse");
 const isEmployee = computed(() => props.entityType === "employee");
+const openingBalanceLabel = computed(() =>
+  props.entityType === "supplier" ? "期初应付" : "期初应收"
+);
 
 const endpoint = computed(() => {
   if (props.entityType === "customer") {
@@ -154,6 +176,7 @@ const form = reactive<MasterRecord>({
   category: "",
   position: "",
   department: "",
+  opening_balance: 0,
   remark: ""
 });
 
@@ -173,6 +196,7 @@ function resetForm() {
     category: "",
     position: "",
     department: "",
+    opening_balance: 0,
     remark: ""
   });
 }
@@ -196,6 +220,7 @@ function openEditDialog(record: MasterRecord) {
     category: record.category ?? "",
     position: record.position ?? "",
     department: record.department ?? "",
+    opening_balance: Number(record.opening_balance ?? 0),
     remark: record.remark ?? ""
   });
   dialogVisible.value = true;
@@ -243,6 +268,9 @@ async function saveRecord() {
   }
 
   const { code: _code, ...recordPayload } = form;
+  if (!isPartner.value) {
+    delete recordPayload.opening_balance;
+  }
   const payload = isItem.value
     ? { ...recordPayload, item_type: props.entityType }
     : { ...recordPayload };

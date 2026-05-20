@@ -510,6 +510,26 @@ body {
   gap: 4px 16px;
 }
 
+.date-filter-item {
+  grid-column: span 2;
+}
+
+.date-filter-pair {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-filter-pair .el-date-editor {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.date-filter-pair {
+  max-width: 360px;
+}
+
 .document-form .el-input-number {
   width: 100%;
 }
@@ -958,6 +978,11 @@ body {
 
   .form-grid,
   .report-filter {
+    grid-template-columns: 1fr;
+  }
+
+  .date-filter-pair {
+    grid-column: span 1;
     grid-template-columns: 1fr;
   }
 
