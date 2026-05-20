@@ -15,8 +15,11 @@
   <section class="work-panel">
     <el-form :model="form" label-width="96px" class="document-form">
       <div class="form-grid">
-        <el-form-item label="发票号">
-          <el-input v-model="form.invoice_no" placeholder="为空则自动生成" />
+        <el-form-item label="编号">
+          <el-input v-model="form.record_no" disabled placeholder="保存后自动生成" />
+        </el-form-item>
+        <el-form-item label="发票号码">
+          <el-input v-model="form.invoice_no" placeholder="可选，按实际发票填写" />
         </el-form-item>
         <el-form-item label="开票日期">
           <el-date-picker
@@ -63,7 +66,10 @@
           <el-input v-model="form.partner_name" disabled />
         </el-form-item>
         <el-form-item label="发票类型">
-          <el-input v-model="form.invoice_type" placeholder="普票/专票" />
+          <el-select v-model="form.invoice_type" placeholder="请选择">
+            <el-option label="普票" value="normal" />
+            <el-option label="专票" value="special" />
+          </el-select>
         </el-form-item>
         <el-form-item label="开票金额">
           <el-input-number v-model="form.amount" :precision="2" :min="0" />
@@ -82,17 +88,55 @@
     </el-form>
   </section>
 
-  <section class="work-panel">
+  <section class="work-panel document-history-panel">
     <div class="panel-title">
       <h2>历史开票记录</h2>
-      <el-button @click="loadInvoices">刷新</el-button>
+      <span class="document-query-count">
+        {{ hasActiveFilters ? "筛选结果" : "最近 5 条" }} · 共 {{ visibleInvoices.length }} 条
+      </span>
     </div>
-    <el-table :data="invoices" border empty-text="暂无开票记录">
+
+    <el-form :model="historyFilters" label-width="88px" class="report-filter">
+      <el-form-item label="单号">
+        <el-input v-model="historyFilters.keyword" clearable placeholder="编号、发票号码、客户名" />
+      </el-form-item>
+      <el-form-item label="客户">
+        <el-select
+          v-model="historyFilters.customerId"
+          clearable
+          filterable
+          placeholder="请选择客户"
+        >
+          <el-option
+            v-for="customer in customers"
+            :key="customer.id"
+            :label="`${customer.code} ${customer.name}`"
+            :value="customer.id"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="日期范围">
+        <el-date-picker
+          v-model="historyFilters.dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-button @click="resetHistoryFilters">重置</el-button>
+        <el-button type="primary" @click="loadInvoices">刷新</el-button>
+      </el-form-item>
+    </el-form>
+    <el-table :data="visibleInvoices" border empty-text="暂无开票记录">
       <el-table-column prop="invoice_date" label="日期" width="120" />
-      <el-table-column prop="invoice_no" label="发票号" width="160" />
+      <el-table-column prop="record_no" label="编号" width="160" />
+      <el-table-column prop="invoice_no" label="发票号码" width="160" />
       <el-table-column prop="partner_name" label="客户" min-width="180" />
       <el-table-column prop="business_document_no" label="销售单据" width="180" />
-      <el-table-column prop="invoice_type" label="类型" width="110" />
+      <el-table-column prop="invoice_type_label" label="类型" width="110" />
       <el-table-column prop="status_label" label="状态" width="100" />
       <el-table-column prop="amount" label="金额" width="130" align="right" />
       <el-table-column label="操作" width="120" fixed="right">
@@ -107,7 +151,7 @@
 
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from "element-plus";
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 
 import { apiClient } from "../api/client";
 import type { BusinessDocument, InvoiceRecord, PartnerOption } from "../types";
@@ -119,14 +163,71 @@ const saleDocuments = ref<BusinessDocument[]>([]);
 const invoices = ref<InvoiceRecord[]>([]);
 const editingInvoiceId = ref<number | null>(null);
 
+const historyFilters = reactive({
+  keyword: "",
+  customerId: null as number | null,
+  dateRange: [] as string[]
+});
+
+const hasActiveFilters = computed(() =>
+  Boolean(
+    historyFilters.keyword.trim() ||
+      historyFilters.customerId !== null ||
+      historyFilters.dateRange.length === 2
+  )
+);
+
+const visibleInvoices = computed(() => {
+  const sorted = [...invoices.value].sort((left, right) => {
+    if (left.invoice_date !== right.invoice_date) {
+      return right.invoice_date.localeCompare(left.invoice_date);
+    }
+    return right.id - left.id;
+  });
+
+  const filtered = sorted.filter((row) => {
+    const keyword = historyFilters.keyword.trim().toLowerCase();
+
+    if (keyword) {
+      const matched = [
+        row.record_no,
+        row.invoice_no,
+        row.partner_name,
+        row.partner_code
+      ]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(keyword));
+      if (!matched) {
+        return false;
+      }
+    }
+
+    if (historyFilters.customerId !== null && row.customer !== historyFilters.customerId) {
+      return false;
+    }
+
+    if (historyFilters.dateRange.length === 2) {
+      const [start, end] = historyFilters.dateRange;
+      if (row.invoice_date < start || row.invoice_date > end) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  return hasActiveFilters.value ? filtered : sorted.slice(0, 5);
+});
+
 const form = reactive({
+  record_no: "",
   invoice_no: "",
   invoice_date: today,
   customer: null as number | null,
   business_document: null as number | null,
   partner_code: "",
   partner_name: "",
-  invoice_type: "",
+  invoice_type: "normal",
   amount: 0,
   status: "issued",
   remark: ""
@@ -180,16 +281,23 @@ function onDocumentChange(value?: number) {
 
 function resetForm() {
   editingInvoiceId.value = null;
+  form.record_no = "";
   form.invoice_no = "";
   form.invoice_date = today;
   form.customer = null;
   form.business_document = null;
   form.partner_code = "";
   form.partner_name = "";
-  form.invoice_type = "";
+  form.invoice_type = "normal";
   form.amount = 0;
   form.status = "issued";
   form.remark = "";
+}
+
+function resetHistoryFilters() {
+  historyFilters.keyword = "";
+  historyFilters.customerId = null;
+  historyFilters.dateRange = [];
 }
 
 function invoicePayload() {
@@ -230,6 +338,7 @@ async function saveInvoice() {
 
 function editInvoice(row: InvoiceRecord) {
   editingInvoiceId.value = row.id;
+  form.record_no = row.record_no;
   form.invoice_no = row.invoice_no;
   form.invoice_date = row.invoice_date;
   form.customer = row.customer ?? null;
@@ -244,7 +353,7 @@ function editInvoice(row: InvoiceRecord) {
 
 async function deleteInvoice(row: InvoiceRecord) {
   try {
-    await ElMessageBox.confirm(`确认删除发票记录 ${row.invoice_no}？`, "删除确认", {
+    await ElMessageBox.confirm(`确认删除开票记录 ${row.record_no}？`, "删除确认", {
       confirmButtonText: "删除",
       cancelButtonText: "取消",
       type: "warning"

@@ -19,7 +19,7 @@
     <el-form :model="form" label-width="96px" class="document-form">
       <div class="form-grid">
         <el-form-item label="单号">
-          <el-input v-model="form.document_no" />
+          <el-input v-model="form.document_no" disabled placeholder="保存后自动生成" />
         </el-form-item>
         <el-form-item label="日期">
           <el-date-picker
@@ -325,7 +325,7 @@ function newLine(lineNo: number): BusinessDocumentLine {
 }
 
 const form = reactive({
-  document_no: `${props.title}-${Date.now()}`,
+  document_no: "",
   document_type: props.documentType,
   document_date: today,
   partner_id: null as number | null,
@@ -433,7 +433,7 @@ function resetHistoryFilters() {
 
 function resetForm() {
   editingDocumentId.value = null;
-  form.document_no = `${props.title}-${Date.now()}`;
+  form.document_no = "";
   form.document_type = props.documentType;
   form.document_date = today;
   form.partner_id = null;
@@ -507,7 +507,6 @@ function documentPayload() {
   }));
 
   return {
-    document_no: form.document_no,
     document_type: form.document_type,
     document_date: form.document_date,
     customer: partnerKind.value === "customer" ? form.partner_id : null,

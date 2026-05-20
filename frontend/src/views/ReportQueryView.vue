@@ -314,10 +314,13 @@ async function loadReconciliation() {
     return;
   }
 
-  const params = new URLSearchParams();
-  if (filters.partnerId) {
-    params.set("customer_id", String(filters.partnerId));
+  if (!filters.partnerId) {
+    resetReportData();
+    return;
   }
+
+  const params = new URLSearchParams();
+  params.set("customer_id", String(filters.partnerId));
   const [startDate, endDate] = filters.dateRange;
   if (startDate) {
     params.set("start_date", startDate);
@@ -342,6 +345,10 @@ function resetFilters() {
   filters.code = "";
   filters.name = "";
   filters.partnerId = "";
+  resetReportData();
+}
+
+function resetReportData() {
   rows.value = [];
   Object.assign(summary, {
     opening_balance: "0.00",
@@ -366,9 +373,6 @@ watch(
 
 onMounted(() => {
   void loadPartners();
-  if (props.partnerType === "customer") {
-    void loadReconciliation();
-  }
 });
 
 onBeforeUnmount(() => {

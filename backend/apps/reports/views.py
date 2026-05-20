@@ -3,12 +3,11 @@ from datetime import date
 from decimal import Decimal
 
 from django.utils.dateparse import parse_date
-from rest_framework.decorators import api_view
-from rest_framework.decorators import permission_classes
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from apps.documents.models import BusinessDocument, BusinessDocumentLine
+from apps.documents.models import BusinessDocument
 from apps.finance.models import InvoiceRecord, PaymentRecord
 
 
@@ -37,16 +36,27 @@ def customer_reconciliation(request):
     start_date = parse_optional_date(request.query_params.get("start_date"))
     end_date = parse_optional_date(request.query_params.get("end_date"))
 
+    empty_summary = {
+        "opening_balance": money(0),
+        "period_sales": money(0),
+        "period_invoice": money(0),
+        "period_receipt": money(0),
+        "ending_balance": money(0),
+    }
+    if not customer_id:
+        return Response({"summary": empty_summary, "rows": []})
+
     documents = BusinessDocument.objects.filter(
         document_type=BusinessDocument.DocumentType.FINISHED_SALE_OUT,
     ).prefetch_related("lines")
-    payments = PaymentRecord.objects.filter(payment_type=PaymentRecord.PaymentType.RECEIVE)
+    payments = PaymentRecord.objects.filter(
+        payment_type=PaymentRecord.PaymentType.RECEIVE,
+    )
     invoices = InvoiceRecord.objects.all()
 
-    if customer_id:
-        documents = documents.filter(customer_id=customer_id)
-        payments = payments.filter(customer_id=customer_id)
-        invoices = invoices.filter(customer_id=customer_id)
+    documents = documents.filter(customer_id=customer_id)
+    payments = payments.filter(customer_id=customer_id)
+    invoices = invoices.filter(customer_id=customer_id)
 
     opening_balance = Decimal("0")
     rows = []
@@ -111,7 +121,11 @@ def customer_reconciliation(request):
                 "balance": "",
                 "remark": " ".join(
                     part
-                    for part in [payment.account, payment.payment_method, payment.remark]
+                    for part in [
+                        payment.account,
+                        payment.payment_method,
+                        payment.remark,
+                    ]
                     if part
                 ),
             }
@@ -128,7 +142,7 @@ def customer_reconciliation(request):
                 "sort_order": 20,
                 "date": invoice.invoice_date.isoformat(),
                 "business_type": "开票",
-                "document_no": invoice.invoice_no,
+                "document_no": invoice.record_no,
                 "item_name": invoice.business_document.document_no
                 if invoice.business_document
                 else "",
@@ -142,7 +156,13 @@ def customer_reconciliation(request):
                 "direction": "平",
                 "balance": "",
                 "remark": " ".join(
-                    part for part in [invoice.invoice_type, invoice.remark] if part
+                    part
+                    for part in [
+                        invoice.get_invoice_type_display(),
+                        invoice.invoice_no,
+                        invoice.remark,
+                    ]
+                    if part
                 ),
             }
         )

@@ -50,7 +50,12 @@ class InvoiceRecord(models.Model):
         ISSUED = "issued", "已开票"
         VOID = "void", "已作废"
 
-    invoice_no = models.CharField("发票号", max_length=64, unique=True)
+    class InvoiceType(models.TextChoices):
+        NORMAL = "normal", "普票"
+        SPECIAL = "special", "专票"
+
+    record_no = models.CharField("编号", max_length=64, unique=True)
+    invoice_no = models.CharField("发票号码", max_length=64, blank=True)
     invoice_date = models.DateField("开票日期")
     customer = models.ForeignKey(
         Customer,
@@ -68,7 +73,12 @@ class InvoiceRecord(models.Model):
     )
     partner_code = models.CharField("客户编码", max_length=64, blank=True)
     partner_name = models.CharField("客户名称", max_length=255)
-    invoice_type = models.CharField("发票类型", max_length=64, blank=True)
+    invoice_type = models.CharField(
+        "发票类型",
+        max_length=16,
+        choices=InvoiceType.choices,
+        default=InvoiceType.NORMAL,
+    )
     amount = models.DecimalField("开票金额", max_digits=14, decimal_places=2)
     status = models.CharField(
         "开票状态",
@@ -86,4 +96,4 @@ class InvoiceRecord(models.Model):
         verbose_name_plural = "开票记录"
 
     def __str__(self):
-        return self.invoice_no
+        return self.record_no

@@ -56,6 +56,7 @@ export interface PaymentRecord {
 
 export interface InvoiceRecord {
   id: number;
+  record_no: string;
   invoice_no: string;
   invoice_date: string;
   customer?: number | null;
@@ -64,6 +65,7 @@ export interface InvoiceRecord {
   partner_code: string;
   partner_name: string;
   invoice_type: string;
+  invoice_type_label: string;
   amount: string;
   status: string;
   status_label: string;

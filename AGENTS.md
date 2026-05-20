@@ -183,6 +183,95 @@ UI 应参考 Dolibarr、Invoice Ninja、Akaunting、ERPNext 的成熟业务结�
 - 数据库迁移要可重复执行。
 - 备份恢复流程必须先生成当前快照。
 
-## 9. 简单任务例外
+## 9. 后端启动和重启规则
+
+本项目在 Codex 沙箱里重启 Django 后端时，必须注意进程生命周期和文件权限。
+
+已知失败经历：
+
+- 在普通沙箱权限下执行 `backend/manage.py migrate` 可能遇到 SQLite `attempt to write a readonly database`。这不是迁移逻辑错误，通常是沙箱权限限制；需要用正常文件权限重跑迁移。
+- 用普通沙箱命令里的 `Start-Process` 启动后台后端，命令结束后子进程可能被回收，表现为短暂出现 PID 但 `127.0.0.1:8000` 没有监听。
+- `Start-Process powershell ... pixi run backend-dev` 的嵌套启动方式不稳定，容易因为参数/工作目录/重定向问题静默退出。
+- 判断是否真的启动，不能只看 `Start-Process` 返回 PID，必须检查端口和健康接口。
+
+正确做法：
+
+1. 迁移数据库：
+
+```powershell
+.\.pixi\envs\default\python.exe backend\manage.py migrate
+```
+
+如果出现只读数据库错误，按工具规则用 `require_escalated` 以正常权限重跑同一命令。
+
+2. 停止当前 8000 后端进程：
+
+```powershell
+netstat -ano | Select-String ':8000'
+Stop-Process -Id <LISTENING_PID> -Force
+```
+
+只停止 `127.0.0.1:8000` 的 `LISTENING` 进程，不要误杀 `TIME_WAIT` 或无关 Python 进程。
+
+3. 正确启动后端：
+
+```powershell
+Start-Process -FilePath 'D:\Projects\biz-suite\.pixi\envs\default\python.exe' -ArgumentList 'backend\manage.py','runserver','127.0.0.1:8000','--noreload' -WorkingDirectory 'D:\Projects\biz-suite' -WindowStyle Hidden -PassThru
+```
+
+此启动命令需要在沙箱外正常权限执行，否则后台进程可能无法持续运行。不要优先使用嵌套 `powershell -Command "pixi run backend-dev"` 的方式。
+
+4. 启动后必须验证：
+
+```powershell
+netstat -ano | Select-String ':8000'
+.\.pixi\envs\default\python.exe -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=5).status)"
+```
+
+只有看到 `127.0.0.1:8000 LISTENING`，并且健康接口返回 `200`，才算后端重启完成。
+
+## 10. Git 提交规范
+
+提交信息必须用中文清楚描述所有实质改动。除拼写修正、单行文档补充等极小改动外，不要只用一行简单 `-m`。
+
+推荐格式：
+
+```text
+类型(范围): 简短标题
+
+改动:
+- 说明第一个主要改动
+- 说明第二个主要改动
+- 说明数据迁移、脚本、配置或文档变化
+
+验证:
+- 写明已运行的测试、构建、lint、迁移或人工检查
+- 如果无法验证，说明原因和剩余风险
+
+备注:
+- 可选。写明兼容性、数据修正、后续事项或已知限制
+```
+
+类型建议：
+
+- `feat`：新增业务能力或页面功能。
+- `fix`：修复错误数据、筛选、保存、展示等问题。
+- `refactor`：不改变行为的结构调整。
+- `test`：新增或调整测试。
+- `docs`：文档或规则更新。
+- `chore`：构建、工具、依赖、运行维护类改动。
+
+提交要求：
+
+- 标题要能看出业务目标，例如 `feat(财务): 统一业务编号并完善历史记录管理`。
+- 正文必须覆盖后端、前端、迁移、数据导入、文档和验证结果中的相关项。
+- 如果提交包含数据库迁移，正文必须写明迁移文件名和数据处理口径。
+- 如果提交包含用户数据导入或修正，正文必须写明客户/供应商、条数、金额口径和防重复策略。
+- 如果提交前运行过服务重启或健康检查，正文要写明结果。
+- 不要用过于笼统的提交信息，例如 `更新`、`修复问题`、`完善功能`、`wip`。
+
+多段提交信息优先使用 `git commit -m "标题" -m "正文段落"` 或 `git commit -F <message-file>`，避免只有一个过短标题。
+
+## 11. 简单任务例外
 
 这些规则偏谨慎。对于拼写修正、单行文档补充等明显简单任务，可以直接处理，但仍要避免无关改动。

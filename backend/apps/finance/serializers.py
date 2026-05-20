@@ -69,11 +69,16 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         if not validated_data.get("payment_no"):
-            prefix = "SK" if validated_data["payment_type"] == "receive" else "FK"
+            partner = (
+                validated_data["customer"]
+                if validated_data["payment_type"] == PaymentRecord.PaymentType.RECEIVE
+                else validated_data["supplier"]
+            )
+            prefix = f"{partner.code}-{validated_data['payment_date'].year}-"
             validated_data["payment_no"] = next_sequential_code(
                 PaymentRecord,
                 prefix,
-                width=6,
+                width=3,
                 filter_kwargs={"payment_type": validated_data["payment_type"]},
                 field_name="payment_no",
             )
@@ -82,6 +87,10 @@ class PaymentRecordSerializer(serializers.ModelSerializer):
 
 class InvoiceRecordSerializer(serializers.ModelSerializer):
     status_label = serializers.CharField(source="get_status_display", read_only=True)
+    invoice_type_label = serializers.CharField(
+        source="get_invoice_type_display",
+        read_only=True,
+    )
     business_document_no = serializers.CharField(
         source="business_document.document_no",
         read_only=True,
@@ -91,6 +100,7 @@ class InvoiceRecordSerializer(serializers.ModelSerializer):
         model = InvoiceRecord
         fields = [
             "id",
+            "record_no",
             "invoice_no",
             "invoice_date",
             "customer",
@@ -99,6 +109,7 @@ class InvoiceRecordSerializer(serializers.ModelSerializer):
             "partner_code",
             "partner_name",
             "invoice_type",
+            "invoice_type_label",
             "amount",
             "status",
             "status_label",
@@ -106,9 +117,9 @@ class InvoiceRecordSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "record_no", "created_at", "updated_at"]
         extra_kwargs = {
-            "invoice_no": {"required": False},
+            "invoice_no": {"required": False, "allow_blank": True},
             "partner_code": {"required": False},
             "partner_name": {"required": False},
         }
@@ -125,11 +136,15 @@ class InvoiceRecordSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        if not validated_data.get("invoice_no"):
-            validated_data["invoice_no"] = next_sequential_code(
+        if not validated_data.get("record_no"):
+            prefix = (
+                f"{validated_data['customer'].code}-"
+                f"{validated_data['invoice_date'].year}-"
+            )
+            validated_data["record_no"] = next_sequential_code(
                 InvoiceRecord,
-                "FP",
-                width=6,
-                field_name="invoice_no",
+                prefix,
+                width=3,
+                field_name="record_no",
             )
         return super().create(validated_data)

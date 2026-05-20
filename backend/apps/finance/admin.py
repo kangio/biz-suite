@@ -22,12 +22,14 @@ class PaymentRecordAdmin(admin.ModelAdmin):
 @admin.register(InvoiceRecord)
 class InvoiceRecordAdmin(admin.ModelAdmin):
     list_display = [
+        "record_no",
         "invoice_no",
         "invoice_date",
         "partner_name",
+        "invoice_type",
         "business_document",
         "amount",
         "status",
     ]
-    list_filter = ["status", "invoice_date"]
-    search_fields = ["invoice_no", "partner_code", "partner_name"]
+    list_filter = ["status", "invoice_type", "invoice_date"]
+    search_fields = ["record_no", "invoice_no", "partner_code", "partner_name"]
