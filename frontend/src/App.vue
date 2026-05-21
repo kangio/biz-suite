@@ -94,7 +94,7 @@
           <span class="status-pill" :class="backupStatusClass">{{ backupStatusLabel }}</span>
         </div>
         <div class="topbar-actions">
-          <el-button>导入</el-button>
+          <el-button :loading="importLoading" @click="openImportDialog">导入</el-button>
           <el-button :loading="backupLoading" @click="createBackup">备份</el-button>
           <el-dropdown trigger="click" @command="handleUserCommand">
             <button class="user-menu-button" type="button">
@@ -127,22 +127,66 @@
       </el-footer>
     </el-container>
   </el-container>
+
+  <el-dialog v-model="importDialogVisible" title="导入备份数据" width="520px">
+    <el-alert
+      class="import-alert"
+      type="warning"
+      :closable="false"
+      show-icon
+      title="导入前会自动生成当前数据库快照；已有数据按业务编号更新，不会覆盖自增 ID。"
+    />
+    <el-upload
+      v-model:file-list="importFiles"
+      drag
+      :auto-upload="false"
+      :limit="1"
+      accept=".sqlite3,.db"
+      :before-upload="beforeBackupImportUpload"
+    >
+      <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+      <div class="el-upload__text">
+        将备份 SQLite 文件拖到这里，或 <em>点击选择</em>
+      </div>
+      <template #tip>
+        <div class="el-upload__tip">支持 data/backups 中的 app_*.sqlite3 备份文件。</div>
+      </template>
+    </el-upload>
+    <template #footer>
+      <el-button :disabled="importLoading" @click="importDialogVisible = false">
+        取消
+      </el-button>
+      <el-button type="primary" :loading="importLoading" @click="submitBackupImport">
+        开始导入
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, Menu, Setting, SwitchButton } from "@element-plus/icons-vue";
+import {
+  ArrowDown,
+  Menu,
+  Setting,
+  SwitchButton,
+  UploadFilled
+} from "@element-plus/icons-vue";
 import axios from "axios";
 import { ElMessage } from "element-plus";
+import type { UploadUserFile } from "element-plus";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { apiClient } from "./api/client";
-import type { AppConfig, CurrentUser, SystemStatus } from "./types";
+import type { AppConfig, CurrentUser, ImportBatch, SystemStatus } from "./types";
 
 const isSidebarOpen = ref(false);
 const isMobile = ref(false);
 const logoutLoading = ref(false);
 const backupLoading = ref(false);
+const importLoading = ref(false);
+const importDialogVisible = ref(false);
+const importFiles = ref<UploadUserFile[]>([]);
 const now = ref(new Date());
 let clockTimer: number | undefined;
 const route = useRoute();
@@ -308,6 +352,53 @@ async function createBackup() {
     ElMessage.error(detail);
   } finally {
     backupLoading.value = false;
+  }
+}
+
+function openImportDialog() {
+  importFiles.value = [];
+  importDialogVisible.value = true;
+}
+
+function beforeBackupImportUpload(file: File) {
+  const fileName = file.name.toLowerCase();
+  if (!fileName.endsWith(".sqlite3") && !fileName.endsWith(".db")) {
+    ElMessage.error("请选择 .sqlite3 或 .db 备份文件");
+    return false;
+  }
+  return true;
+}
+
+async function submitBackupImport() {
+  const file = importFiles.value[0]?.raw;
+  if (!file) {
+    ElMessage.warning("请先选择要导入的备份文件");
+    return;
+  }
+
+  importLoading.value = true;
+  try {
+    const formData = new FormData();
+    formData.append("backup_file", file);
+    const response = await apiClient.post<{ batch: ImportBatch }>(
+      "/imports/backup/",
+      formData
+    );
+    const batch = response.data.batch;
+    ElMessage.success(
+      `导入完成：新增 ${batch.created_rows}，更新 ${batch.updated_rows}，跳过 ${batch.skipped_rows}`
+    );
+    importDialogVisible.value = false;
+    importFiles.value = [];
+    await loadSystemStatus();
+  } catch (error) {
+    const detail =
+      axios.isAxiosError<{ detail?: string }>(error) && error.response?.data.detail
+        ? error.response.data.detail
+        : "导入失败，请确认备份文件来源和结构是否匹配";
+    ElMessage.error(detail);
+  } finally {
+    importLoading.value = false;
   }
 }
 

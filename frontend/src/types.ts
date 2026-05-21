@@ -160,6 +160,24 @@ export interface SystemStatus {
   latest_success_backup: BackupRecord | null;
 }
 
+export interface ImportBatch {
+  id: number;
+  source_type: string;
+  source_file: string;
+  import_mode: string;
+  status: string;
+  total_rows: number;
+  created_rows: number;
+  updated_rows: number;
+  skipped_rows: number;
+  error_rows: number;
+  snapshot_path: string;
+  summary: Record<string, unknown>;
+  error_message: string;
+  started_at: string;
+  completed_at: string | null;
+}
+
 export interface CurrentUser {
   id: number;
   username: string;

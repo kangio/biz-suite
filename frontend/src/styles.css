@@ -117,6 +117,10 @@ body {
   flex-wrap: wrap;
 }
 
+.import-alert {
+  margin-bottom: 16px;
+}
+
 .user-menu-button {
   display: inline-flex;
   align-items: center;
