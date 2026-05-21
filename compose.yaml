@@ -1,0 +1,45 @@
+services:
+  bizsuite:
+    build:
+      context: .
+      dockerfile: packaging/docker/Dockerfile
+    image: ${BIZSUITE_IMAGE:-bizsuite:local}
+    container_name: ${BIZSUITE_CONTAINER_NAME:-bizsuite}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-change-me}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-127.0.0.1,localhost}
+      DJANGO_CORS_ALLOWED_ORIGINS: ${DJANGO_CORS_ALLOWED_ORIGINS:-}
+      BIZSUITE_DATA_DIR: /app/data
+      BIZSUITE_DB_PATH: /app/data/app.sqlite3
+      BIZSUITE_MEDIA_DIR: /app/data/media
+      BIZSUITE_BACKUP_DIR: /app/data/backups
+    ports:
+      - "${BIZSUITE_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+    networks:
+      - traefik
+    labels:
+      - "traefik.enable=${BIZSUITE_TRAEFIK_ENABLED:-true}"
+      - "traefik.http.routers.bizsuite.rule=Host(`${BIZSUITE_TRAEFIK_HOST:-bizsuite.example.com}`)"
+      - "traefik.http.routers.bizsuite.entrypoints=${BIZSUITE_TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.bizsuite.tls=true"
+      - "traefik.http.routers.bizsuite.tls.certresolver=${BIZSUITE_TRAEFIK_CERTRESOLVER:-letsencrypt}"
+      - "traefik.http.routers.bizsuite.tls.domains[0].main=${BIZSUITE_TRAEFIK_DOMAIN_MAIN:-example.com}"
+      - "traefik.http.routers.bizsuite.tls.domains[0].sans=${BIZSUITE_TRAEFIK_DOMAIN_SANS:-*.example.com}"
+      - "traefik.http.services.bizsuite.loadbalancer.server.port=8000"
+      - "homepage.group=${BIZSUITE_HOMEPAGE_GROUP:-Apps}"
+      - "homepage.name=${BIZSUITE_HOMEPAGE_NAME:-BizSuite}"
+      - "homepage.href=https://${BIZSUITE_TRAEFIK_HOST:-bizsuite.example.com}:9999"
+      - "homepage.icon=${BIZSUITE_HOMEPAGE_ICON:-mdi-briefcase-variant-outline}"
+      - "homepage.description=${BIZSUITE_HOMEPAGE_DESCRIPTION:-Lightweight sales and receivables management}"
+
+networks:
+  traefik:
+    external: true
+    name: ${BIZSUITE_TRAEFIK_NETWORK:-traefik}
