@@ -21,11 +21,17 @@ internal sealed class TrayContext : ApplicationContext
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string RunValue = "BizSuiteTray";
 
+    private readonly HttpClient httpClient = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly NotifyIcon notifyIcon;
     private readonly System.Windows.Forms.Timer refreshTimer;
+    private readonly Icon runningIcon;
+    private readonly Icon stoppedIcon;
     private readonly string installDir;
     private readonly string dataDir;
     private readonly string port;
+    private bool backendHealthy;
+    private bool serviceRunning;
+    private bool refreshInProgress;
 
     public TrayContext()
     {
@@ -35,30 +41,36 @@ internal sealed class TrayContext : ApplicationContext
             "BizSuite"
         );
         port = ReadLocalMachineValue("Port") ?? "8000";
+        runningIcon = CreateTrayIcon(TrayIconState.Running);
+        stoppedIcon = CreateTrayIcon(TrayIconState.Stopped);
 
         notifyIcon = new NotifyIcon
         {
-            Icon = CreateTrayIcon(),
-            Text = "BizSuite",
+            Icon = stoppedIcon,
+            Text = "BizSuite - \u5df2\u505c\u6b62",
             Visible = true,
         };
         notifyIcon.DoubleClick += (_, _) => OpenApp();
 
         refreshTimer = new System.Windows.Forms.Timer { Interval = 5000 };
-        refreshTimer.Tick += (_, _) => BuildMenu();
+        refreshTimer.Tick += async (_, _) => await RefreshStatusAsync();
         refreshTimer.Start();
 
         BuildMenu();
+        _ = RefreshStatusAsync();
     }
 
     private string AppUrl => $"http://127.0.0.1:{port}/";
+    private string HealthUrl => $"{AppUrl}api/health/";
 
     private void BuildMenu()
     {
-        var serviceRunning = IsServiceRunning();
-        notifyIcon.Text = serviceRunning
+        notifyIcon.Icon = backendHealthy ? runningIcon : stoppedIcon;
+        notifyIcon.Text = backendHealthy
             ? "BizSuite - \u8fd0\u884c\u4e2d"
-            : "BizSuite - \u5df2\u505c\u6b62";
+            : serviceRunning
+                ? "BizSuite - \u542f\u52a8\u4e2d\u6216\u5f02\u5e38"
+                : "BizSuite - \u5df2\u505c\u6b62";
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("\u6253\u5f00\u4e1a\u52a1\u7cfb\u7edf", null, (_, _) => OpenApp());
@@ -70,6 +82,9 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(
             $"\u670d\u52a1\u72b6\u6001\uff1a{(serviceRunning ? "\u8fd0\u884c\u4e2d" : "\u5df2\u505c\u6b62")}"
+        ).Enabled = false;
+        menu.Items.Add(
+            $"\u540e\u7aef\u72b6\u6001\uff1a{BackendStatusText()}"
         ).Enabled = false;
         menu.Items.Add("\u542f\u52a8\u670d\u52a1", null, (_, _) => RunSc("start"));
         menu.Items.Add("\u505c\u6b62\u670d\u52a1", null, (_, _) => RunSc("stop"));
@@ -105,22 +120,45 @@ internal sealed class TrayContext : ApplicationContext
         oldMenu?.Dispose();
     }
 
+    private string BackendStatusText()
+    {
+        if (backendHealthy)
+        {
+            return "\u5df2\u542f\u52a8";
+        }
+
+        return serviceRunning ? "\u542f\u52a8\u4e2d\u6216\u5f02\u5e38" : "\u5df2\u505c\u6b62";
+    }
+
     private static string? ReadLocalMachineValue(string name)
     {
         using var key = Registry.LocalMachine.OpenSubKey(@"Software\BizSuite");
         return key?.GetValue(name)?.ToString();
     }
 
-    private static Icon CreateTrayIcon()
+    private enum TrayIconState
+    {
+        Running,
+        Stopped,
+    }
+
+    private static Icon CreateTrayIcon(TrayIconState state)
     {
         using var bitmap = new Bitmap(64, 64);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.Clear(Color.Transparent);
 
-        using var background = new SolidBrush(Color.FromArgb(0x1f, 0x4e, 0x79));
+        var backgroundColor = state == TrayIconState.Running
+            ? Color.FromArgb(0x1f, 0x4e, 0x79)
+            : Color.FromArgb(0x78, 0x80, 0x8a);
+        var accentColor = state == TrayIconState.Running
+            ? Color.FromArgb(0x8f, 0xd3, 0xff)
+            : Color.FromArgb(0xd1, 0xd5, 0xdb);
+
+        using var background = new SolidBrush(backgroundColor);
         using var white = new SolidBrush(Color.White);
-        using var accent = new SolidBrush(Color.FromArgb(0x8f, 0xd3, 0xff));
+        using var accent = new SolidBrush(accentColor);
 
         using var roundedRect = RoundedRectangle(new Rectangle(0, 0, 64, 64), 12);
         graphics.FillPath(background, roundedRect);
@@ -156,6 +194,39 @@ internal sealed class TrayContext : ApplicationContext
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr handle);
 
+    private async Task RefreshStatusAsync()
+    {
+        if (refreshInProgress)
+        {
+            return;
+        }
+
+        refreshInProgress = true;
+        try
+        {
+            serviceRunning = await Task.Run(IsServiceRunning);
+            backendHealthy = serviceRunning && await IsBackendHealthyAsync();
+            BuildMenu();
+        }
+        finally
+        {
+            refreshInProgress = false;
+        }
+    }
+
+    private async Task<bool> IsBackendHealthyAsync()
+    {
+        try
+        {
+            using var response = await httpClient.GetAsync(HealthUrl);
+            return response.IsSuccessStatusCode;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private bool IsServiceRunning()
     {
         try
@@ -183,7 +254,7 @@ internal sealed class TrayContext : ApplicationContext
             }
 
             Thread.Sleep(1000);
-            BuildMenu();
+            _ = RefreshStatusAsync();
         }
         catch (Exception ex)
         {
@@ -238,6 +309,9 @@ internal sealed class TrayContext : ApplicationContext
         notifyIcon.Visible = false;
         notifyIcon.Dispose();
         refreshTimer.Dispose();
+        runningIcon.Dispose();
+        stoppedIcon.Dispose();
+        httpClient.Dispose();
         Application.Exit();
     }
 
