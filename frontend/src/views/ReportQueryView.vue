@@ -5,7 +5,7 @@
     </div>
     <div class="topbar-actions no-print">
       <el-button @click="printPage">打印</el-button>
-      <el-button>导出</el-button>
+      <el-button @click="exportExcel">导出</el-button>
     </div>
   </section>
 
@@ -400,6 +400,348 @@ function resetReportData() {
 function printPage() {
   window.print();
 }
+
+function exportExcel() {
+  if (!isReconciliation.value) {
+    ElMessage.warning("当前页面暂无可导出的对账数据");
+    return;
+  }
+  if (!rows.value.length) {
+    ElMessage.warning("请先查询对账数据");
+    return;
+  }
+
+  const filename = `${safeFilename(reportTitleName.value)}${reportTitleRange.value}.xlsx`;
+  const workbook = buildXlsxWorkbook();
+  const blob = new Blob([workbook], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function buildXlsxWorkbook() {
+  const sheetRows: Array<Array<string>> = [
+    [reportTitleName.value],
+    [reportTitleRange.value || ""],
+    summaryCells(),
+    [
+      "日期",
+      "业务类型",
+      "单号",
+      "品名",
+      "规格",
+      "单位",
+      "借方",
+      "",
+      "",
+      "开票金额",
+      "贷方",
+      "方向",
+      "余额",
+      "备注"
+    ],
+    ["", "", "", "", "", "", "数量", "单价", "金额", "", "", "", "", ""],
+    ...rows.value.map((row) => [
+      row.date,
+      row.business_type,
+      row.document_no,
+      row.item_name,
+      row.spec,
+      row.unit,
+      row.debit_quantity,
+      row.debit_unit_price,
+      row.debit_amount,
+      row.invoice_amount,
+      row.credit_amount,
+      row.direction,
+      row.balance,
+      row.remark
+    ])
+  ];
+
+  const worksheet = buildWorksheetXml(sheetRows);
+  return createZip({
+    "[Content_Types].xml": contentTypesXml,
+    "_rels/.rels": rootRelsXml,
+    "xl/workbook.xml": workbookXml,
+    "xl/_rels/workbook.xml.rels": workbookRelsXml,
+    "xl/styles.xml": stylesXml,
+    "xl/worksheets/sheet1.xml": worksheet
+  });
+}
+
+function summaryCells() {
+  const summaryItems = [
+    ["期初结余", summary.opening_balance],
+    [periodSalesLabel.value, summary.period_sales],
+    ...(props.partnerType === "customer"
+      ? ([["本期开票", summary.period_invoice]] as [string, string][])
+      : []),
+    [periodReceiptLabel.value, summary.period_receipt],
+    ["期末结余", summary.ending_balance]
+  ];
+
+  return [summaryItems.map(([label, value]) => `${label}：${value}`).join("　")];
+}
+
+const XLSX_COLUMN_COUNT = 14;
+
+function buildWorksheetXml(sheetRows: Array<Array<string>>) {
+  const normalizedRows = sheetRows.map((row) =>
+    Array.from({ length: XLSX_COLUMN_COUNT }, (_, index) => row[index] ?? "")
+  );
+  const lastRowNumber = normalizedRows.length;
+  const rowXml = normalizedRows
+    .map((row, rowIndex) => {
+      const rowNumber = rowIndex + 1;
+      const cells = row
+        .map((value, columnIndex) => {
+          const cellRef = `${columnName(columnIndex + 1)}${rowNumber}`;
+          const style = xlsxCellStyle(rowNumber);
+          return `<c r="${cellRef}" t="inlineStr" s="${style}"><is><t>${escapeXml(value)}</t></is></c>`;
+        })
+        .join("");
+      return `<row r="${rowNumber}" spans="1:${XLSX_COLUMN_COUNT}">${cells}</row>`;
+    })
+    .join("");
+
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+  <dimension ref="A1:N${lastRowNumber}"/>
+  <cols>
+    <col min="1" max="1" width="10" customWidth="1"/>
+    <col min="2" max="2" width="7" customWidth="1"/>
+    <col min="3" max="3" width="13" customWidth="1"/>
+    <col min="4" max="4" width="15" customWidth="1"/>
+    <col min="5" max="5" width="10" customWidth="1"/>
+    <col min="6" max="6" width="5" customWidth="1"/>
+    <col min="7" max="7" width="7" customWidth="1"/>
+    <col min="8" max="8" width="8" customWidth="1"/>
+    <col min="9" max="11" width="9" customWidth="1"/>
+    <col min="12" max="12" width="5" customWidth="1"/>
+    <col min="13" max="13" width="9" customWidth="1"/>
+    <col min="14" max="14" width="13" customWidth="1"/>
+  </cols>
+  <sheetData>${rowXml}</sheetData>
+  <mergeCells count="15">
+    <mergeCell ref="A1:N1"/>
+    <mergeCell ref="A2:N2"/>
+    <mergeCell ref="A3:N3"/>
+    <mergeCell ref="A4:A5"/>
+    <mergeCell ref="B4:B5"/>
+    <mergeCell ref="C4:C5"/>
+    <mergeCell ref="D4:D5"/>
+    <mergeCell ref="E4:E5"/>
+    <mergeCell ref="F4:F5"/>
+    <mergeCell ref="G4:I4"/>
+    <mergeCell ref="J4:J5"/>
+    <mergeCell ref="K4:K5"/>
+    <mergeCell ref="L4:L5"/>
+    <mergeCell ref="M4:M5"/>
+    <mergeCell ref="N4:N5"/>
+  </mergeCells>
+  <printOptions horizontalCentered="1"/>
+  <pageMargins left="0.24" right="0.24" top="0.24" bottom="0.24" header="0.12" footer="0.12"/>
+  <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+}
+
+function xlsxCellStyle(rowNumber: number) {
+  if (rowNumber === 1) {
+    return 3;
+  }
+  if (rowNumber === 2) {
+    return 4;
+  }
+  if (rowNumber === 3) {
+    return 5;
+  }
+  if (rowNumber <= 5) {
+    return 1;
+  }
+  return 2;
+}
+
+function columnName(index: number) {
+  let name = "";
+  while (index > 0) {
+    const remainder = (index - 1) % 26;
+    name = String.fromCharCode(65 + remainder) + name;
+    index = Math.floor((index - 1) / 26);
+  }
+  return name;
+}
+
+function escapeXml(value: string) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeFilename(value: string) {
+  return value.replace(/[\\/:*?"<>|]/g, "_").trim() || "对账单";
+}
+
+function createZip(files: Record<string, string>) {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  let offset = 0;
+
+  Object.entries(files).forEach(([name, content]) => {
+    const nameBytes = encoder.encode(name);
+    const contentBytes = encoder.encode(content);
+    const crc = crc32(contentBytes);
+    const localHeader = zipLocalHeader(nameBytes, contentBytes.length, crc);
+    localParts.push(localHeader, nameBytes, contentBytes);
+
+    const centralHeader = zipCentralHeader(
+      nameBytes,
+      contentBytes.length,
+      crc,
+      offset
+    );
+    centralParts.push(centralHeader, nameBytes);
+    offset += localHeader.length + nameBytes.length + contentBytes.length;
+  });
+
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+  const end = zipEndRecord(Object.keys(files).length, centralSize, offset);
+  return concatUint8Arrays([...localParts, ...centralParts, end]);
+}
+
+function zipLocalHeader(nameBytes: Uint8Array, size: number, crc: number) {
+  const header = new Uint8Array(30);
+  const view = new DataView(header.buffer);
+  view.setUint32(0, 0x04034b50, true);
+  view.setUint16(4, 20, true);
+  view.setUint16(8, 0, true);
+  view.setUint32(14, crc, true);
+  view.setUint32(18, size, true);
+  view.setUint32(22, size, true);
+  view.setUint16(26, nameBytes.length, true);
+  return header;
+}
+
+function zipCentralHeader(
+  nameBytes: Uint8Array,
+  size: number,
+  crc: number,
+  offset: number
+) {
+  const header = new Uint8Array(46);
+  const view = new DataView(header.buffer);
+  view.setUint32(0, 0x02014b50, true);
+  view.setUint16(4, 20, true);
+  view.setUint16(6, 20, true);
+  view.setUint16(10, 0, true);
+  view.setUint32(16, crc, true);
+  view.setUint32(20, size, true);
+  view.setUint32(24, size, true);
+  view.setUint16(28, nameBytes.length, true);
+  view.setUint32(42, offset, true);
+  return header;
+}
+
+function zipEndRecord(fileCount: number, centralSize: number, centralOffset: number) {
+  const end = new Uint8Array(22);
+  const view = new DataView(end.buffer);
+  view.setUint32(0, 0x06054b50, true);
+  view.setUint16(8, fileCount, true);
+  view.setUint16(10, fileCount, true);
+  view.setUint32(12, centralSize, true);
+  view.setUint32(16, centralOffset, true);
+  return end;
+}
+
+function concatUint8Arrays(parts: Uint8Array[]) {
+  const totalLength = parts.reduce((sum, part) => sum + part.length, 0);
+  const output = new Uint8Array(totalLength);
+  let offset = 0;
+  parts.forEach((part) => {
+    output.set(part, offset);
+    offset += part.length;
+  });
+  return output;
+}
+
+function crc32(bytes: Uint8Array) {
+  let crc = 0xffffffff;
+  bytes.forEach((byte) => {
+    crc ^= byte;
+    for (let index = 0; index < 8; index += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  });
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="对账单" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+const workbookRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="4">
+    <font/>
+    <font><b/></font>
+    <font><sz val="16"/><b/></font>
+    <font><sz val="9"/></font>
+  </fonts>
+  <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF8D0FD"/><bgColor indexed="64"/></patternFill></fill></fills>
+  <borders count="2">
+    <border/>
+    <border>
+      <left style="thin"><color rgb="FF000000"/></left>
+      <right style="thin"><color rgb="FF000000"/></right>
+      <top style="thin"><color rgb="FF000000"/></top>
+      <bottom style="thin"><color rgb="FF000000"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="6">
+    <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="49" fontId="1" fillId="1" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="49" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="49" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
 
 watch(
   [reportTitleName, reportTitleRange],
