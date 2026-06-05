@@ -117,7 +117,7 @@
           </el-dropdown>
         </div>
       </el-header>
-      <el-main>
+      <el-main ref="mainContentRef">
         <router-view />
       </el-main>
       <el-footer class="app-footer" height="40px">
@@ -191,6 +191,7 @@ const now = ref(new Date());
 let clockTimer: number | undefined;
 const route = useRoute();
 const router = useRouter();
+const mainContentRef = ref<HTMLElement | { $el?: HTMLElement } | null>(null);
 
 function syncViewportState() {
   isMobile.value = window.innerWidth <= 960;
@@ -207,6 +208,14 @@ function closeSidebarOnMobile() {
   if (window.innerWidth <= 960) {
     isSidebarOpen.value = false;
   }
+}
+
+function scrollPageToTop() {
+  window.scrollTo({ top: 0, left: 0 });
+  const mainContent = mainContentRef.value;
+  const element =
+    mainContent instanceof HTMLElement ? mainContent : mainContent?.$el ?? null;
+  element?.scrollTo({ top: 0, left: 0 });
 }
 
 const isPublicRoute = computed(() => route.path === "/login" || route.path === "/setup");
@@ -436,6 +445,12 @@ async function handleUserCommand(command: string) {
 }
 
 watch(() => route.path, loadCurrentUser);
+watch(
+  () => route.fullPath,
+  () => {
+    requestAnimationFrame(scrollPageToTop);
+  }
+);
 
 onMounted(async () => {
   syncViewportState();

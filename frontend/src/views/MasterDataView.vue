@@ -10,26 +10,38 @@
   </section>
 
   <section class="work-panel">
-    <el-table :data="records" border empty-text="暂无数据">
-      <el-table-column prop="code" label="编码" width="140" />
-      <el-table-column prop="name" label="名称" min-width="180" />
-      <el-table-column v-if="isPartner" prop="contact_name" label="联系人" width="120" />
-      <el-table-column v-if="isPartner || isWarehouse || isEmployee" prop="phone" label="电话" width="150" />
-      <el-table-column v-if="isPartner || isWarehouse" prop="address" label="地址" min-width="180" />
+    <el-table
+      :data="records"
+      border
+      empty-text="暂无数据"
+      table-layout="auto"
+      :fit="false"
+      class="master-data-table"
+    >
+      <el-table-column prop="code" label="编码" min-width="96" />
+      <el-table-column prop="name" label="名称" min-width="120" />
+      <el-table-column v-if="isPartner" prop="contact_name" label="联系人" min-width="96" />
+      <el-table-column v-if="isPartner || isWarehouse || isEmployee" prop="phone" label="电话" min-width="120" />
+      <el-table-column v-if="isPartner || isWarehouse" prop="address" label="地址" min-width="160" />
       <el-table-column
         v-if="isPartner"
         prop="opening_balance"
         :label="openingBalanceLabel"
-        width="140"
         align="right"
+        min-width="112"
       />
-      <el-table-column v-if="isEmployee" prop="position" label="岗位" width="140" />
-      <el-table-column v-if="isEmployee" prop="department" label="部门" width="140" />
-      <el-table-column v-if="isItem" prop="spec" label="规格型号" min-width="180" />
-      <el-table-column v-if="isItem" prop="unit" label="单位" width="90" />
-      <el-table-column v-if="isItem" prop="current_qty" label="实时库存" width="120" align="right" />
-      <el-table-column prop="remark" label="备注" min-width="160" />
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column v-if="isEmployee" prop="position" label="岗位" min-width="96" />
+      <el-table-column v-if="isEmployee" prop="department" label="部门" min-width="96" />
+      <el-table-column v-if="isItem" prop="spec" label="规格型号" min-width="140" />
+      <el-table-column v-if="isItem" prop="unit" label="单位" min-width="72" />
+      <el-table-column v-if="isItem" :prop="priceField" label="单价" align="right" min-width="96">
+        <template #default="{ row }">
+          {{ formatMoney(row[priceField]) }}
+        </template>
+      </el-table-column>
+      <el-table-column v-if="isItem" prop="current_qty" label="实时库存" align="right" min-width="112" />
+      <el-table-column prop="remark" label="备注" min-width="120" />
+      <el-table-column label="操作" width="112" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
           <el-button link type="danger" @click="deleteRecord(row)">删除</el-button>
@@ -86,6 +98,33 @@
       <el-form-item v-if="isItem" label="单位">
         <el-input v-model="form.unit" />
       </el-form-item>
+      <el-form-item v-if="isItem" label="单价">
+        <el-input-number
+          v-if="entityType === 'raw_material'"
+          v-model="form.purchase_price"
+          :precision="2"
+          :step="1"
+          :min="0"
+          :controls="false"
+        />
+        <el-input-number
+          v-else
+          v-model="form.sale_price"
+          :precision="2"
+          :step="1"
+          :min="0"
+          :controls="false"
+        />
+      </el-form-item>
+      <el-form-item v-if="isItem" label="初始库存">
+        <el-input-number
+          v-model="form.opening_qty"
+          :precision="0"
+          :step="1"
+          :min="0"
+          :controls="false"
+        />
+      </el-form-item>
       <el-form-item v-if="isItem" label="类别">
         <el-input v-model="form.category" />
       </el-form-item>
@@ -132,7 +171,10 @@ interface MasterRecord {
   position: string;
   department: string;
   item_type?: string;
+  sale_price?: string | number;
+  purchase_price?: string | number;
   current_qty?: number;
+  opening_qty?: number;
   opening_balance?: number;
   remark: string;
 }
@@ -147,6 +189,9 @@ const isWarehouse = computed(() => props.entityType === "warehouse");
 const isEmployee = computed(() => props.entityType === "employee");
 const openingBalanceLabel = computed(() =>
   props.entityType === "supplier" ? "期初应付" : "期初应收"
+);
+const priceField = computed(() =>
+  props.entityType === "raw_material" ? "purchase_price" : "sale_price"
 );
 
 const endpoint = computed(() => {
@@ -176,6 +221,9 @@ const form = reactive<MasterRecord>({
   category: "",
   position: "",
   department: "",
+  sale_price: 0,
+  purchase_price: 0,
+  opening_qty: 0,
   opening_balance: 0,
   remark: ""
 });
@@ -196,6 +244,9 @@ function resetForm() {
     category: "",
     position: "",
     department: "",
+    sale_price: 0,
+    purchase_price: 0,
+    opening_qty: 0,
     opening_balance: 0,
     remark: ""
   });
@@ -220,6 +271,9 @@ function openEditDialog(record: MasterRecord) {
     category: record.category ?? "",
     position: record.position ?? "",
     department: record.department ?? "",
+    sale_price: Number(record.sale_price ?? 0),
+    purchase_price: Number(record.purchase_price ?? 0),
+    opening_qty: Number(record.opening_qty ?? 0),
     opening_balance: Number(record.opening_balance ?? 0),
     remark: record.remark ?? ""
   });
@@ -259,6 +313,14 @@ async function loadRecords() {
   } catch {
     ElMessage.error("读取基础信息失败");
   }
+}
+
+function formatMoney(value: string | number | null | undefined) {
+  const amount = Number(value ?? 0);
+  if (!Number.isFinite(amount)) {
+    return "";
+  }
+  return amount.toFixed(2);
 }
 
 async function saveRecord() {
@@ -320,6 +382,16 @@ onMounted(loadRecords);
 </script>
 
 <style scoped>
+.master-data-table {
+  width: 100%;
+}
+
+.master-data-table :deep(.cell) {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
 .master-data-dialog-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -340,6 +412,10 @@ onMounted(loadRecords);
 
 .master-data-dialog-form :deep(.el-form-item__content) {
   width: 100%;
+}
+
+.master-data-dialog-form :deep(.el-input-number .el-input__inner) {
+  text-align: left;
 }
 
 .master-data-dialog-form :deep(.el-textarea__inner) {

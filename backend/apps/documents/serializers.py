@@ -136,6 +136,7 @@ class BusinessDocumentSerializer(serializers.ModelSerializer):
             "raw_material" if document_type in raw_item_types else "finished_good"
         )
         for line_data in attrs.get("lines", []):
+            line_no = line_data.get("line_no") or 1
             item = line_data.get("item")
             if not item:
                 raise serializers.ValidationError(
@@ -144,6 +145,22 @@ class BusinessDocumentSerializer(serializers.ModelSerializer):
             if item.item_type != expected_item_type:
                 raise serializers.ValidationError(
                     {"lines": "明细货品类型与单据类型不匹配"}
+                )
+            if line_data.get("unit_price", 0) <= 0:
+                raise serializers.ValidationError(
+                    {"lines": f"第 {line_no} 行单价必须大于 0"}
+                )
+            if line_data.get("quantity", 0) <= 0:
+                raise serializers.ValidationError(
+                    {"lines": f"第 {line_no} 行数量必须大于 0"}
+                )
+            if line_data.get("discount_rate", 0) <= 0:
+                raise serializers.ValidationError(
+                    {"lines": f"第 {line_no} 行折扣必须大于 0"}
+                )
+            if line_data.get("discount_rate", 0) > 1:
+                raise serializers.ValidationError(
+                    {"lines": f"第 {line_no} 行折扣不能超过 1"}
                 )
 
         return attrs

@@ -106,7 +106,7 @@
             <td class="text-right">{{ formatMoney(line?.unit_price) }}</td>
             <td class="text-right">{{ formatNumber(line?.quantity) }}</td>
             <td class="text-center">{{ formatDiscount(line?.discount_rate) }}</td>
-            <td class="text-right">{{ formatMoney(lineAmount(line)) }}</td>
+            <td class="text-right">{{ line ? formatMoney(lineAmount(line)) : "" }}</td>
             <td>{{ line?.remark || "" }}</td>
           </tr>
         </tbody>

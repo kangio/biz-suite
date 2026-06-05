@@ -84,8 +84,8 @@
         <h2>明细行</h2>
         <el-button @click="addLine">新增行</el-button>
       </div>
-      <el-table :data="form.lines" border>
-        <el-table-column label="仓库" width="160">
+      <el-table :data="form.lines" border class="document-lines-table">
+        <el-table-column label="仓库" width="160" align="center" header-align="center">
           <template #default="{ row }">
             <el-select v-model="row.warehouse" filterable placeholder="请选择">
               <el-option
@@ -97,12 +97,12 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="业务类型" width="130">
+        <el-table-column label="业务类型" width="130" align="center" header-align="center">
           <template #default="{ row }">
             <el-input v-model="row.business_type" />
           </template>
         </el-table-column>
-        <el-table-column label="货品" min-width="220">
+        <el-table-column label="货品" min-width="220" align="center" header-align="center">
           <template #default="{ row }">
             <el-select
               v-model="row.item"
@@ -119,31 +119,40 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column prop="item_code" label="编码" width="120" />
-        <el-table-column prop="item_name" label="名称" min-width="110" />
-        <el-table-column prop="spec" label="规格型号" min-width="130" />
-        <el-table-column prop="unit" label="单位" width="80" />
-        <el-table-column label="单价" width="200">
+        <el-table-column prop="unit" label="单位" width="80" align="center" header-align="center" />
+        <el-table-column label="单价" width="96" align="center" header-align="center">
           <template #default="{ row }">
-            <el-input-number v-model="row.unit_price" :precision="2" :min="0" />
+            <span class="readonly-number">{{ formatMoney(row.unit_price) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="数量" width="130">
+        <el-table-column label="数量" width="112" align="center" header-align="center">
           <template #default="{ row }">
-            <el-input-number v-model="row.quantity" :precision="0" :min="0" />
+            <el-input
+              :model-value="quantityInputValue(row.quantity)"
+              inputmode="decimal"
+              placeholder="数量"
+              @input="(value: string) => updateQuantity(row, value)"
+              @focus="selectInputText"
+            />
           </template>
         </el-table-column>
-        <el-table-column label="折扣" width="160">
+        <el-table-column label="折扣" width="104" align="center" header-align="center">
           <template #default="{ row }">
-            <el-input-number v-model="row.discount_rate" :precision="2" :min="0" />
+            <el-input
+              :model-value="discountInputValue(row.discount_rate)"
+              inputmode="decimal"
+              placeholder="折扣"
+              @input="(value: string) => updateDiscount(row, value)"
+              @focus="selectInputText"
+            />
           </template>
         </el-table-column>
-        <el-table-column label="金额" width="130" align="right">
+        <el-table-column label="金额" width="112" align="center" header-align="center">
           <template #default="{ row }">
             {{ lineAmount(row).toFixed(2) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="90" fixed="right">
+        <el-table-column label="操作" width="90" fixed="right" align="center" header-align="center">
           <template #default="{ $index }">
             <el-button link type="danger" @click="removeLine($index)">删除</el-button>
           </template>
@@ -328,7 +337,7 @@ function newLine(lineNo: number): BusinessDocumentLine {
     unit: "",
     unit_price: 0,
     quantity: 0,
-    discount_rate: 1,
+    discount_rate: 1.0,
     amount: 0,
     remark: ""
   };
@@ -420,6 +429,47 @@ function lineAmount(row: BusinessDocumentLine) {
 }
 
 const totalAmount = computed(() => form.lines.reduce((sum, row) => sum + lineAmount(row), 0));
+
+function formatMoney(value: string | number | null | undefined) {
+  const amount = Number(value ?? 0);
+  if (!Number.isFinite(amount)) {
+    return "";
+  }
+  return amount.toFixed(2);
+}
+
+function quantityInputValue(value: string | number | null | undefined) {
+  const quantity = Number(value ?? 0);
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return "";
+  }
+  return `${quantity}`;
+}
+
+function updateQuantity(row: BusinessDocumentLine, value: string) {
+  const normalized = value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+  row.quantity = normalized ? Number(normalized) : 0;
+}
+
+function discountInputValue(value: string | number | null | undefined) {
+  const discount = Number(value ?? 1);
+  if (!Number.isFinite(discount)) {
+    return "1.0";
+  }
+  return discount === 1 ? "1.0" : `${discount}`;
+}
+
+function updateDiscount(row: BusinessDocumentLine, value: string) {
+  const normalized = value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1");
+  row.discount_rate = normalized ? Number(normalized) : 0;
+}
+
+function selectInputText(event: FocusEvent) {
+  const input = event.target;
+  if (input instanceof HTMLInputElement) {
+    input.select();
+  }
+}
 
 function addLine() {
   form.lines.push(newLine(form.lines.length + 1));
@@ -547,6 +597,17 @@ async function saveDocument() {
     ElMessage.error("明细行必须选择货品");
     return;
   }
+  const invalidNumberLine = form.lines.find(
+    (line) =>
+      Number(line.unit_price || 0) <= 0 ||
+      Number(line.quantity || 0) <= 0 ||
+      Number(line.discount_rate || 0) <= 0 ||
+      Number(line.discount_rate || 0) > 1
+  );
+  if (invalidNumberLine) {
+    ElMessage.error(`第 ${invalidNumberLine.line_no} 行单价、数量必须大于 0，折扣必须大于 0 且不超过 1`);
+    return;
+  }
   if (props.documentType === "finished_sale_out") {
     const missingWarehouse = form.lines.some((line) => !line.warehouse);
     if (missingWarehouse) {
@@ -613,3 +674,20 @@ onMounted(async () => {
   await loadDocuments();
 });
 </script>
+
+<style scoped>
+.readonly-number {
+  display: block;
+  min-height: 32px;
+  line-height: 32px;
+  text-align: center;
+}
+
+.document-lines-table :deep(.cell) {
+  text-align: center;
+}
+
+.document-lines-table :deep(.el-input__inner) {
+  text-align: center;
+}
+</style>
