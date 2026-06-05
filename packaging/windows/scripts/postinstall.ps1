@@ -21,24 +21,33 @@ foreach ($dir in @($ConfigDir, $DataDir, $MediaDir, $BackupDir, $LogDir, $Import
 
 $AppEnv = Join-Path $ConfigDir "app.env"
 $DbPath = Join-Path $DataDir "app.sqlite3"
-$envContent = @(
-    "DJANGO_DEBUG=0",
-    "DJANGO_SECRET_KEY=$([guid]::NewGuid().ToString('N'))",
-    "DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost",
-    "BIZSUITE_DATA_DIR=$DataDir",
-    "BIZSUITE_MEDIA_DIR=$MediaDir",
-    "BIZSUITE_BACKUP_DIR=$BackupDir",
-    "BIZSUITE_DB_PATH=$DbPath",
-    "BIZSUITE_APP_VERSION=$Version",
-    "BIZSUITE_BIND=$BindHost",
-    "BIZSUITE_PORT=$Port"
-)
 
-if ($BindHost -eq "0.0.0.0") {
-    $envContent[2] = "DJANGO_ALLOWED_HOSTS=*"
+if (-not (Test-Path $AppEnv)) {
+    $envContent = @(
+        "DJANGO_DEBUG=0",
+        "DJANGO_SECRET_KEY=$([guid]::NewGuid().ToString('N'))",
+        "DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost",
+        "BIZSUITE_DATA_DIR=$DataDir",
+        "BIZSUITE_MEDIA_DIR=$MediaDir",
+        "BIZSUITE_BACKUP_DIR=$BackupDir",
+        "BIZSUITE_DB_PATH=$DbPath",
+        "BIZSUITE_APP_VERSION=$Version",
+        "BIZSUITE_BIND=$BindHost",
+        "BIZSUITE_PORT=$Port"
+    )
+    if ($BindHost -eq "0.0.0.0") {
+        $envContent[2] = "DJANGO_ALLOWED_HOSTS=*"
+    }
+    Set-Content -LiteralPath $AppEnv -Value $envContent -Encoding UTF8
+} else {
+    $lines = Get-Content -LiteralPath $AppEnv
+    $lines = $lines -replace '^BIZSUITE_APP_VERSION=.*', "BIZSUITE_APP_VERSION=$Version"
+    Set-Content -LiteralPath $AppEnv -Value $lines -Encoding UTF8
+    foreach ($line in $lines) {
+        if ($line -match '^BIZSUITE_BIND=(.+)$')  { $BindHost = $Matches[1] }
+        if ($line -match '^BIZSUITE_PORT=(\d+)$') { $Port = [int]$Matches[1] }
+    }
 }
-
-Set-Content -LiteralPath $AppEnv -Value $envContent -Encoding UTF8
 
 [Environment]::SetEnvironmentVariable("BIZSUITE_ENV_FILE", $AppEnv, "Machine")
 [Environment]::SetEnvironmentVariable("BIZSUITE_BIND", $BindHost, "Machine")

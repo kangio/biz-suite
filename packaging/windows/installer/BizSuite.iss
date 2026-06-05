@@ -92,3 +92,19 @@ function DeleteDataSelected: Boolean;
 begin
   Result := DeleteData;
 end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ServiceExe: String;
+  ResultCode: Integer;
+begin
+  if CurStep = ssInstall then
+  begin
+    ServiceExe := ExpandConstant('{app}\service\BizSuiteService.exe');
+    if FileExists(ServiceExe) then
+    begin
+      Exec(ServiceExe, 'stop',      '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+      Exec(ServiceExe, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    end;
+  end;
+end;
