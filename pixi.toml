@@ -1,6 +1,6 @@
 [workspace]
 name = "biz-suite"
-version = "0.1.0"
+version = "0.1.1"
 description = "BizSuite local business management web app."
 channels = ["conda-forge"]
 platforms = ["win-64", "linux-64"]
